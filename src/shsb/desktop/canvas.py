@@ -2,14 +2,18 @@
 
 from PySide6.QtCore import QPoint, QPointF, Qt
 from PySide6.QtGui import QBrush, QColor, QPainter, QPainterPath, QPen
-from PySide6.QtWidgets import QGraphicsEllipseItem, QGraphicsPathItem, QGraphicsRectItem, QGraphicsScene, QGraphicsTextItem, QGraphicsView
+from PySide6.QtWidgets import (
+    QGraphicsEllipseItem, QGraphicsPathItem, QGraphicsRectItem, QGraphicsScene,
+    QGraphicsTextItem, QGraphicsView,
+)
 
-from shsb.core.graph import Connection, Graph, GraphValidationError, GraphStore, Node
+from shsb.core.graph import Connection, Graph, GraphValidationError, Node, NodeGroup
 
 
 class NodeItem(QGraphicsRectItem):
     def __init__(self, node: Node) -> None:
-        super().__init__(0, 0, 180, 82)
+        height = max(82, 48 + max(len(node.inputs), len(node.outputs)) * 24)
+        super().__init__(0, 0, 190, height)
         self.node_id = node.id
         self.setPos(node.x, node.y)
         self.setBrush(QBrush(QColor("#303b4a")))
@@ -19,13 +23,22 @@ class NodeItem(QGraphicsRectItem):
         title = QGraphicsTextItem(node.name, self)
         title.setDefaultTextColor(QColor("#f4f7fb"))
         title.setPos(12, 7)
-        self.pins = {}
-        for pin, x, color in ((node.inputs[0], 0, "#65c7a5"), (node.outputs[0], 180, "#e6b566")):
-            marker = QGraphicsEllipseItem(-5, -5, 10, 10, self)
-            marker.setPos(x, 48)
-            marker.setBrush(QBrush(QColor(color)))
-            marker.setData(0, (node.id, pin.id))
-            self.pins[pin.id] = QPointF(x, 48)
+        self.pins: dict[str, QPointF] = {}
+        for pins, x, is_input in (
+            (node.inputs, 0, True),
+            (node.outputs, 190, False),
+        ):
+            for index, pin in enumerate(pins):
+                y = 48 + index * 24
+                marker = QGraphicsEllipseItem(-5, -5, 10, 10, self)
+                marker.setPos(x, y)
+                marker.setBrush(QBrush(QColor("#65c7a5" if is_input else "#e6b566")))
+                marker.setPen(QPen(QColor("#18202a"), 1))
+                marker.setData(0, (node.id, pin.id))
+                label = QGraphicsTextItem(pin.name, self)
+                label.setDefaultTextColor(QColor("#dce4ed"))
+                label.setPos(10 if is_input else 105, y - 12)
+                self.pins[pin.id] = QPointF(x, y)
 
     def pin_position(self, pin_id: str) -> QPointF:
         return self.mapToScene(self.pins[pin_id])
@@ -35,9 +48,9 @@ class CanvasScene(QGraphicsScene):
     def __init__(self, graph: Graph | None = None, parent=None) -> None:
         super().__init__(parent)
         self.graph = graph or Graph()
-        self.history = []
-        self.redo_history = []
-        self.pending_pin = None
+        self.history: list[dict] = []
+        self.redo_history: list[dict] = []
+        self.pending_pin: tuple[str, str] | None = None
         self.setSceneRect(-3000, -3000, 6000, 6000)
         self.rebuild()
 
@@ -48,8 +61,8 @@ class CanvasScene(QGraphicsScene):
 
     def rebuild(self) -> None:
         self.clear()
-        self.node_items = {}
-        self.connection_items = []
+        self.node_items: dict[str, NodeItem] = {}
+        self.connection_items: list[QGraphicsPathItem] = []
         for node in self.graph.nodes.values():
             item = NodeItem(node)
             self.addItem(item)
@@ -61,27 +74,34 @@ class CanvasScene(QGraphicsScene):
         start = self.node_items[edge.source_node_id].pin_position(edge.source_pin_id)
         end = self.node_items[edge.target_node_id].pin_position(edge.target_pin_id)
         path = QPainterPath(start)
-        path.cubicTo(start.x() + 55, start.y(), end.x() - 55, end.y(), end.x(), end.y())
+        bend = max(45, abs(end.x() - start.x()) / 2)
+        path.cubicTo(start.x() + bend, start.y(), end.x() - bend, end.y(), end.x(), end.y())
         item = QGraphicsPathItem(path)
         item.setPen(QPen(QColor("#70a8e8"), 2))
         item.setZValue(-1)
         self.addItem(item)
         self.connection_items.append(item)
 
-    def add_node(self, position: QPointF = QPointF(0, 0)) -> Node:
-        node = Node.create("Node", position.x(), position.y())
+    def add_node(self, position: QPointF | None = None) -> Node:
+        point = position or QPointF(0, 0)
+        node = Node.create("Node", point.x(), point.y())
         self._snapshot()
         self.graph.add_node(node)
         self.rebuild()
         return node
 
     def connect_pins(self, first: tuple[str, str], second: tuple[str, str]) -> None:
-        a, b = self.graph.nodes[first[0]].pin(first[1]), self.graph.nodes[second[0]].pin(second[1])
+        a = self.graph.nodes[first[0]].pin(first[1])
+        b = self.graph.nodes[second[0]].pin(second[1])
         if a.direction.value == "input" and b.direction.value == "output":
             first, second = second, first
         edge = Connection.create(first, second)
         self._snapshot()
-        self.graph.add_connection(edge)
+        try:
+            self.graph.add_connection(edge)
+        except Exception:
+            self.history.pop()
+            raise
         self.pending_pin = None
         self.rebuild()
 
@@ -114,26 +134,24 @@ class CanvasScene(QGraphicsScene):
         ids = [item.node_id for item in self.selectedItems() if isinstance(item, NodeItem)]
         if len(ids) < 2:
             return False
-        from uuid import uuid4
-        from shsb.core.graph import NodeGroup
-
         self._snapshot()
-        group = NodeGroup(uuid4().hex, "Group", ids)
-        self.graph.add_group(group)
+        self.graph.add_group(NodeGroup(__import__("uuid").uuid4().hex, "Group", ids))
         self.rebuild()
         return True
 
     def commit_positions(self, before: dict[str, QPointF]) -> None:
-        changed = False
-        for node_id, old in before.items():
-            item = self.node_items.get(node_id)
-            if item is not None and item.pos() != old:
-                self.graph.nodes[node_id].x = item.x()
-                self.graph.nodes[node_id].y = item.y()
-                changed = True
-        if changed:
-            self._snapshot()
-            self.rebuild()
+        updates = {
+            node_id: item.pos()
+            for node_id in before
+            if (item := self.node_items.get(node_id)) is not None and item.pos() != before[node_id]
+        }
+        if not updates:
+            return
+        self._snapshot()
+        for node_id, position in updates.items():
+            self.graph.nodes[node_id].x = position.x()
+            self.graph.nodes[node_id].y = position.y()
+        self.rebuild()
 
 
 class CanvasView(QGraphicsView):
@@ -143,8 +161,8 @@ class CanvasView(QGraphicsView):
         self.setRenderHint(QPainter.RenderHint.Antialiasing)
         self.setDragMode(QGraphicsView.DragMode.RubberBandDrag)
         self.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorUnderMouse)
-        self._before = {}
-        self._pan = None
+        self._before: dict[str, QPointF] = {}
+        self._pan: QPoint | None = None
 
     def mousePressEvent(self, event) -> None:
         if event.button() == Qt.MouseButton.MiddleButton:
@@ -166,8 +184,11 @@ class CanvasView(QGraphicsView):
                         self.window().statusBar().showMessage(str(error), 4000)
                 event.accept()
                 return
-            self._before = {item.node_id: item.pos() for item in self.canvas_scene.selectedItems()
-                            if isinstance(item, NodeItem)}
+            self._before = {
+                item.node_id: item.pos()
+                for item in self.canvas_scene.selectedItems()
+                if isinstance(item, NodeItem)
+            }
             if isinstance(item, NodeItem):
                 self._before.setdefault(item.node_id, item.pos())
         super().mousePressEvent(event)
@@ -195,8 +216,8 @@ class CanvasView(QGraphicsView):
             self._before.clear()
 
     def wheelEvent(self, event) -> None:
-        self.scale(1.15 if event.angleDelta().y() > 0 else 1 / 1.15,
-                   1.15 if event.angleDelta().y() > 0 else 1 / 1.15)
+        factor = 1.15 if event.angleDelta().y() > 0 else 1 / 1.15
+        self.scale(factor, factor)
 
     def keyPressEvent(self, event) -> None:
         if event.key() == Qt.Key.Key_Delete:
