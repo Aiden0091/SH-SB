@@ -3,8 +3,6 @@ name: Prepare Phase 3 branch
 on:
   push:
     branches: ["feat/phase-3-unified-canvas"]
-    paths:
-      - ".github/workflows/prepare-phase3.yml"
 
 permissions:
   contents: write

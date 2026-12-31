@@ -33,8 +33,11 @@ jobs:
       - name: Set up Python
         run: uv python install ${{ matrix.python-version }}
 
+      - name: Verify lockfile
+        run: uv lock --check
+
       - name: Install project
-        run: uv sync --group dev
+        run: uv sync --group dev --locked
 
       - name: Check formatting
         run: uv run ruff format --check .

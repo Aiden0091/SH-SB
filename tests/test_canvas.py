@@ -1,0 +1,118 @@
+import pytest
+from PySide6.QtCore import QPointF, Qt
+from PySide6.QtTest import QTest
+
+from shsb.core.graph import GraphValidationError, Node
+from shsb.desktop.canvas import CanvasScene, CanvasView
+
+
+def test_canvas_connection_creation_and_undo_redo():
+    scene = CanvasScene()
+    source = scene.add_node(QPointF(0, 0))
+    target = scene.add_node(QPointF(320, 0))
+
+    scene.connect_pins((source.id, "out"), (target.id, "in"))
+    assert len(scene.graph.connections) == 1
+    assert len(scene.connection_items) == 1
+
+    assert scene.undo()
+    assert scene.graph.connections == {}
+    assert scene.redo()
+    assert len(scene.graph.connections) == 1
+
+
+def test_canvas_reversed_pin_selection_is_normalized():
+    scene = CanvasScene()
+    source = scene.add_node()
+    target = scene.add_node(QPointF(300, 0))
+
+    scene.connect_pins((target.id, "in"), (source.id, "out"))
+
+    edge = next(iter(scene.graph.connections.values()))
+    assert edge.source_node_id == source.id
+    assert edge.target_node_id == target.id
+
+
+def test_canvas_rejects_invalid_connection_without_corrupting_history():
+    scene = CanvasScene()
+    source = Node.create("Number", data_type="number")
+    target = Node.create("Text", data_type="text")
+    scene.graph.add_node(source)
+    scene.graph.add_node(target)
+    scene.rebuild()
+
+    before = scene.graph.to_dict()
+    with pytest.raises(GraphValidationError):
+        scene.connect_pins((source.id, "out"), (target.id, "in"))
+
+    assert scene.graph.to_dict() == before
+    assert not scene.undo()
+
+
+def test_canvas_node_move_is_undoable_and_redoable():
+    scene = CanvasScene()
+    node = scene.add_node(QPointF(10, 20))
+    item = scene.node_items[node.id]
+    original = item.pos()
+
+    item.setPos(140, 260)
+    scene.commit_positions({node.id: original})
+    assert (scene.graph.nodes[node.id].x, scene.graph.nodes[node.id].y) == (140, 260)
+
+    assert scene.undo()
+    assert (scene.graph.nodes[node.id].x, scene.graph.nodes[node.id].y) == (10, 20)
+    assert scene.redo()
+    assert (scene.graph.nodes[node.id].x, scene.graph.nodes[node.id].y) == (140, 260)
+
+
+def test_canvas_group_and_delete_selected_nodes():
+    scene = CanvasScene()
+    first = scene.add_node()
+    second = scene.add_node(QPointF(300, 0))
+    scene.node_items[first.id].setSelected(True)
+    scene.node_items[second.id].setSelected(True)
+
+    assert scene.group_selected()
+    assert first.id in scene.graph.nodes
+    assert scene.graph.nodes[first.id].group_id is not None
+    assert len(scene.graph.groups) == 1
+
+    assert scene.undo()
+    assert scene.graph.groups == {}
+    assert scene.redo()
+    assert len(scene.graph.groups) == 1
+
+    scene.node_items[first.id].setSelected(True)
+    assert scene.delete_selected() == 1
+    assert first.id not in scene.graph.nodes
+    assert scene.graph.validate() == []
+
+
+def test_canvas_view_pin_clicks_create_connection_and_shortcuts_undo(qapp):
+    scene = CanvasScene()
+    source = scene.add_node(QPointF(0, 0))
+    target = scene.add_node(QPointF(300, 0))
+    view = CanvasView(scene)
+    view.resize(900, 650)
+    view.show()
+    view.setFocus()
+    qapp.processEvents()
+
+    source_pin = view.mapFromScene(scene.node_items[source.id].pin_position("out"))
+    target_pin = view.mapFromScene(scene.node_items[target.id].pin_position("in"))
+    QTest.mouseClick(view.viewport(), Qt.MouseButton.LeftButton, pos=source_pin)
+    QTest.mouseClick(view.viewport(), Qt.MouseButton.LeftButton, pos=target_pin)
+    qapp.processEvents()
+
+    assert len(scene.graph.connections) == 1
+    QTest.keyClick(view, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
+    qapp.processEvents()
+    assert scene.graph.connections == {}
+    view.close()
+
+
+def test_canvas_view_zoom_transform(qapp):
+    view = CanvasView()
+    original_scale = view.transform().m11()
+    view.scale(1.15, 1.15)
+    assert view.transform().m11() > original_scale

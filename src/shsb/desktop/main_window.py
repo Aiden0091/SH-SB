@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from shsb.core.graph import Graph, GraphStore
+from shsb.core.graph import GraphStore
 from shsb.desktop.canvas import CanvasScene, CanvasView
 from shsb.desktop.theme import ThemeManager
 
