@@ -1,4 +1,5 @@
 """Multi-document desktop shell for the SH-SB hybrid Python IDE."""
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -6,8 +7,13 @@ from pathlib import Path
 from PySide6.QtCore import QTimer, Qt
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import (
-    QDockWidget, QFileDialog, QMainWindow, QMessageBox, QPlainTextEdit,
-    QTabWidget, QToolBar,
+    QDockWidget,
+    QFileDialog,
+    QMainWindow,
+    QMessageBox,
+    QPlainTextEdit,
+    QTabWidget,
+    QToolBar,
 )
 
 from shsb.core.graph import GraphStore
@@ -129,20 +135,29 @@ class MainWindow(QMainWindow):
         self._action(graph_menu, "Delete Selected", "Delete", self.delete_selected)
         self._action(graph_menu, "Undo", "Ctrl+Z", self.undo)
         self._action(graph_menu, "Redo", "Ctrl+Y", self.redo)
-        self._action(graph_menu, "Apply Blueprint to Code", "Ctrl+Shift+S", self.apply_blueprint_to_code)
+        self._action(
+            graph_menu, "Apply Blueprint to Code", "Ctrl+Shift+S", self.apply_blueprint_to_code
+        )
         self._action(graph_menu, "Frame All Nodes", "Home", self.frame_all)
 
         view_menu = self.menuBar().addMenu("View")
         theme_menu = view_menu.addMenu("Theme")
         for name in ("dark", "light"):
-            self._action(theme_menu, name.title(), "", lambda checked=False, selected=name: self.set_theme(selected))
+            self._action(
+                theme_menu,
+                name.title(),
+                "",
+                lambda checked=False, selected=name: self.set_theme(selected),
+            )
         language_menu = view_menu.addMenu("Language")
         self._action(language_menu, "English", "", lambda: self.set_language("en"))
         self._action(language_menu, "فارسی", "", lambda: self.set_language("fa"))
         panels = view_menu.addMenu("Panels")
         for dock in (self.project_dock, self.palette_dock, self.properties_dock, self.console_dock):
             self._action(
-                panels, dock.windowTitle(), "",
+                panels,
+                dock.windowTitle(),
+                "",
                 lambda checked=False, target=dock: target.setVisible(not target.isVisible()),
             )
 
@@ -181,7 +196,9 @@ class MainWindow(QMainWindow):
 
     def open_graph_dialog(self):
         path, _ = QFileDialog.getOpenFileName(
-            self, "Open Blueprint Graph", str(self.project_root or Path.home()),
+            self,
+            "Open Blueprint Graph",
+            str(self.project_root or Path.home()),
             "SH-SB Graph (*.json)",
         )
         if not path:
@@ -202,7 +219,9 @@ class MainWindow(QMainWindow):
 
     def open_file_dialog(self):
         path, _ = QFileDialog.getOpenFileName(
-            self, "Open Source File", str(self.project_root or Path.home()),
+            self,
+            "Open Source File",
+            str(self.project_root or Path.home()),
             "Python and project files (*.py *.md *.toml *.json *.txt)",
         )
         if path:
@@ -228,7 +247,9 @@ class MainWindow(QMainWindow):
             except OSError as error:
                 self.console.appendPlainText("Project Explorer warning: " + str(error))
         if not path.is_relative_to(root):
-            QMessageBox.warning(self, "Outside Project", "Open a project that contains this Python file first.")
+            QMessageBox.warning(
+                self, "Outside Project", "Open a project that contains this Python file first."
+            )
             return
         key = str(path)
         if key in self.sessions:
@@ -259,7 +280,11 @@ class MainWindow(QMainWindow):
             timer = QTimer(self)
             timer.setSingleShot(True)
             timer.setInterval(300)
-            timer.timeout.connect(lambda current=session, code=editor, view=graph_view: self._sync_code_to_graph(current, code, view))
+            timer.timeout.connect(
+                lambda current=session, code=editor, view=graph_view: self._sync_code_to_graph(
+                    current, code, view
+                )
+            )
             editor.editor.textChanged.connect(timer.start)
             self._sync_timers[key] = timer
             graph_view.canvas_scene.graphChanged.connect(session.save_graph)
@@ -319,9 +344,7 @@ class MainWindow(QMainWindow):
             except (OSError, ValueError) as error:
                 QMessageBox.critical(self, "Blueprint save failed", str(error))
         else:
-            path, _ = QFileDialog.getSaveFileName(
-                self, "Save Graph", "", "SH-SB Graph (*.json)"
-            )
+            path, _ = QFileDialog.getSaveFileName(self, "Save Graph", "", "SH-SB Graph (*.json)")
             if path:
                 try:
                     GraphStore.save(view.canvas_scene.graph, Path(path))
@@ -345,11 +368,10 @@ class MainWindow(QMainWindow):
         view = self.workspace.current_canvas()
         if view is None:
             return
-        selected = [
-            item for item in view.canvas_scene.selectedItems()
-            if hasattr(item, "node_id")
-        ]
-        node = view.canvas_scene.graph.nodes.get(selected[0].node_id) if len(selected) == 1 else None
+        selected = [item for item in view.canvas_scene.selectedItems() if hasattr(item, "node_id")]
+        node = (
+            view.canvas_scene.graph.nodes.get(selected[0].node_id) if len(selected) == 1 else None
+        )
         self.properties.inspect(node)
 
     def _handle_node_rename(self, node):
@@ -397,6 +419,7 @@ class MainWindow(QMainWindow):
 
     def set_theme(self, name):
         from PySide6.QtWidgets import QApplication
+
         app = QApplication.instance()
         if app is not None:
             ThemeManager.apply(app, name)
@@ -404,10 +427,12 @@ class MainWindow(QMainWindow):
 
     def set_language(self, language):
         from PySide6.QtWidgets import QApplication
+
         app = QApplication.instance()
         if app is not None:
             app.setLayoutDirection(
-                Qt.LayoutDirection.RightToLeft if language == "fa"
+                Qt.LayoutDirection.RightToLeft
+                if language == "fa"
                 else Qt.LayoutDirection.LeftToRight
             )
         self.statusBar().showMessage(

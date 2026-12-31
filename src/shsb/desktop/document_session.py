@@ -1,4 +1,5 @@
 """Shared code/graph document session with safe AST indexing and non-destructive sync."""
+
 from __future__ import annotations
 
 import ast
@@ -34,12 +35,14 @@ def graph_sidecar_path(project_root: Path, source_path: Path) -> Path:
     return project_root / ".shsb" / "graphs" / (relative.as_posix() + ".graph.json")
 
 
-def _argument_details(function: ast.FunctionDef | ast.AsyncFunctionDef) -> tuple[list[str], dict[str, str], str]:
+def _argument_details(
+    function: ast.FunctionDef | ast.AsyncFunctionDef,
+) -> tuple[list[str], dict[str, str], str]:
     args = function.args
     positional = [*args.posonlyargs, *args.args]
     defaults: dict[str, str] = {}
     if args.defaults:
-        for arg, default in zip(positional[-len(args.defaults):], args.defaults, strict=True):
+        for arg, default in zip(positional[-len(args.defaults) :], args.defaults, strict=True):
             defaults[arg.arg] = ast.unparse(default)
     for arg, default in zip(args.kwonlyargs, args.kw_defaults, strict=True):
         if default is not None:
@@ -96,9 +99,7 @@ class HybridDocumentSession:
 
     @staticmethod
     def _parameter_type(function, parameter_name):
-        for arg in (
-            *function.args.posonlyargs, *function.args.args, *function.args.kwonlyargs
-        ):
+        for arg in (*function.args.posonlyargs, *function.args.args, *function.args.kwonlyargs):
             if arg.arg == parameter_name and arg.annotation is not None:
                 return ast.unparse(arg.annotation)
         return "any"
@@ -119,7 +120,8 @@ class HybridDocumentSession:
             if node.metadata.get("symbol_key")
         }
         retained_references = [
-            node for node in self.graph.nodes.values()
+            node
+            for node in self.graph.nodes.values()
             if node.metadata.get("kind") in {"function_reference", "file_reference"}
         ]
         nodes: dict[str, Node] = {}
@@ -128,10 +130,14 @@ class HybridDocumentSession:
         if module_node is None:
             module_node = Node.create(self.source_path.name, 50, 50, "module")
         module_node.name = self.source_path.name
-        module_node.metadata.update({
-            "kind": "module", "symbol_key": module_key, "source_path": self.relative_path,
-            "import_path": module_import_path(self.project_root, self.source_path),
-        })
+        module_node.metadata.update(
+            {
+                "kind": "module",
+                "symbol_key": module_key,
+                "source_path": self.relative_path,
+                "import_path": module_import_path(self.project_root, self.source_path),
+            }
+        )
         nodes[module_node.id] = module_node
 
         for item in tree.body:
@@ -150,32 +156,34 @@ class HybridDocumentSession:
                 else item.name
             )
             node.inputs = [
-                Pin("arg_" + str(index), name, PinDirection.INPUT,
-                    self._parameter_type(item, name))
+                Pin("arg_" + str(index), name, PinDirection.INPUT, self._parameter_type(item, name))
                 for index, name in enumerate(parameter_names)
             ]
             node.outputs = [Pin("return", "Return", PinDirection.OUTPUT, "any")]
-            node.metadata.update({
-                "kind": "function_definition",
-                "node_type": "function_definition",
-                "symbol_key": key,
-                "source_path": self.relative_path,
-                "symbol": item.name,
-                "original_symbol": node.metadata.get("original_symbol", item.name),
-                "lineno": item.lineno,
-                "signature": item.name + "(" + signature + ")",
-                "parameters": parameter_names,
-                "defaults": defaults,
-                "is_async": isinstance(item, ast.AsyncFunctionDef),
-                "source_hash": hashlib.sha256(source.encode("utf-8")).hexdigest(),
-            })
+            node.metadata.update(
+                {
+                    "kind": "function_definition",
+                    "node_type": "function_definition",
+                    "symbol_key": key,
+                    "source_path": self.relative_path,
+                    "symbol": item.name,
+                    "original_symbol": node.metadata.get("original_symbol", item.name),
+                    "lineno": item.lineno,
+                    "signature": item.name + "(" + signature + ")",
+                    "parameters": parameter_names,
+                    "defaults": defaults,
+                    "is_async": isinstance(item, ast.AsyncFunctionDef),
+                    "source_hash": hashlib.sha256(source.encode("utf-8")).hexdigest(),
+                }
+            )
             nodes[node.id] = node
 
         for node in retained_references:
             nodes[node.id] = node
         valid_ids = set(nodes)
         connections = {
-            key: edge for key, edge in self.graph.connections.items()
+            key: edge
+            for key, edge in self.graph.connections.items()
             if edge.source_node_id in valid_ids and edge.target_node_id in valid_ids
         }
         groups = {}
@@ -200,9 +208,11 @@ class HybridDocumentSession:
         import_path = module_import_path(self.project_root, target)
         node = Node.create(target.name, x, y, "module")
         node.metadata = {
-            "kind": "file_reference", "node_type": "module",
+            "kind": "file_reference",
+            "node_type": "module",
             "source_path": target.relative_to(self.project_root).as_posix(),
-            "import_path": import_path, "symbol_key": "file-ref:" + import_path,
+            "import_path": import_path,
+            "symbol_key": "file-ref:" + import_path,
         }
         self.commands.execute(lambda graph: graph.add_node(node))
         return node
@@ -214,7 +224,11 @@ class HybridDocumentSession:
         source = target.read_text(encoding="utf-8")
         tree = ast.parse(source, filename=str(target))
         definition = next(
-            (item for item in tree.body if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)) and item.name == symbol),
+            (
+                item
+                for item in tree.body
+                if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)) and item.name == symbol
+            ),
             None,
         )
         if definition is None:
@@ -224,7 +238,9 @@ class HybridDocumentSession:
         node = Node.create(symbol, x, y, "callable")
         node.inputs = [
             Pin(
-                "arg_" + str(index), name, PinDirection.INPUT,
+                "arg_" + str(index),
+                name,
+                PinDirection.INPUT,
                 self._parameter_type(definition, name),
             )
             for index, name in enumerate(names)
@@ -254,7 +270,9 @@ class HybridDocumentSession:
         try:
             tree = ast.parse(source, filename=str(self.source_path))
         except SyntaxError as error:
-            raise ValueError(f"Cannot apply Blueprint while source has syntax errors: {error}") from error
+            raise ValueError(
+                f"Cannot apply Blueprint while source has syntax errors: {error}"
+            ) from error
 
         lines = source.splitlines()
         rename_map = {
@@ -274,9 +292,13 @@ class HybridDocumentSession:
             index = definition.lineno - 1
             prefix = "async def" if isinstance(definition, ast.AsyncFunctionDef) else "def"
             pattern = r"^(\s*" + prefix + r"\s+)" + re.escape(original) + r"(?=\s*\()"
-            lines[index], count = re.subn(pattern, lambda match: match.group(1) + renamed, lines[index], count=1)
+            lines[index], count = re.subn(
+                pattern, lambda match: match.group(1) + renamed, lines[index], count=1
+            )
             if not count:
-                raise ValueError(f"Could not safely locate definition name {original!r} on line {index + 1}")
+                raise ValueError(
+                    f"Could not safely locate definition name {original!r} on line {index + 1}"
+                )
 
         imports: dict[str, str] = {}
         calls: list[str] = []
@@ -325,7 +347,11 @@ class HybridDocumentSession:
                     arguments.append(parameter + "=None")
                     missing.append(parameter)
             call = alias + "(" + ", ".join(arguments) + ")"
-            calls.append("# TODO: supply " + ", ".join(missing) + " for " + symbol if missing else "# Call " + symbol)
+            calls.append(
+                "# TODO: supply " + ", ".join(missing) + " for " + symbol
+                if missing
+                else "# Call " + symbol
+            )
             calls.append("result_" + node.id[:8] + " = " + call)
 
         block_lines = [START_MARKER]
@@ -343,7 +369,7 @@ class HybridDocumentSession:
         if len(matches) > 1:
             raise ValueError("Multiple SH-SB generated blocks found; refusing a destructive update")
         if matches:
-            result = updated[:matches[0].start()] + block + updated[matches[0].end():]
+            result = updated[: matches[0].start()] + block + updated[matches[0].end() :]
         else:
             result = updated.rstrip() + "\n\n" + block + "\n"
         if source.endswith(("\n", "\r")) and not result.endswith("\n"):

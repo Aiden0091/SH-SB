@@ -131,11 +131,13 @@ class NodeItem(QGraphicsRectItem):
         painter.drawRoundedRect(self.rect(), 9, 9)
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(QColor(header)))
-        painter.drawRoundedRect( self.rect().adjusted(1, 1, -1, -max(1, self.rect().height()-38)), 8, 8)
+        painter.drawRoundedRect(
+            self.rect().adjusted(1, 1, -1, -max(1, self.rect().height() - 38)), 8, 8
+        )
         if self.isSelected():
             painter.setPen(QPen(QColor("#e8f1ff"), 1, Qt.PenStyle.DashLine))
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.drawRoundedRect(self.rect().adjusted(3,3,-3,-3),7,7)
+            painter.drawRoundedRect(self.rect().adjusted(3, 3, -3, -3), 7, 7)
 
     def pin_position(self, pin_id: str) -> QPointF:
         return self.mapToScene(self.pins[pin_id])
@@ -191,7 +193,6 @@ class NodePalette(QListWidget):
         drag.exec(Qt.DropAction.CopyAction)
 
 
-
 class MiniMapOverlay(QWidget):
     """Clickable overview of all nodes and the current viewport."""
 
@@ -221,17 +222,19 @@ class MiniMapOverlay(QWidget):
         sx = area.width() / bounds.width()
         sy = area.height() / bounds.height()
         scale = min(sx, sy)
+
         def point(x, y):
             return QPointF(
                 area.left() + (x - bounds.left()) * scale,
                 area.top() + (y - bounds.top()) * scale,
             )
+
         for item in nodes:
             rect = item.sceneBoundingRect()
             top_left = point(rect.left(), rect.top())
             width = max(3.0, rect.width() * scale)
             height = max(2.0, rect.height() * scale)
-            colors = {"int":"#48b9e8","float":"#b18af4","str":"#55c6a4","bool":"#e7ad52"}
+            colors = {"int": "#48b9e8", "float": "#b18af4", "str": "#55c6a4", "bool": "#e7ad52"}
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(colors.get(item.data_type, "#8aa6c8")))
             painter.drawRoundedRect(top_left.x(), top_left.y(), width, height, 2, 2)
@@ -240,8 +243,10 @@ class MiniMapOverlay(QWidget):
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(QColor("#ffffff"), 1))
         painter.drawRect(
-            top_left.x(), top_left.y(),
-            visible.width() * scale, visible.height() * scale,
+            top_left.x(),
+            top_left.y(),
+            visible.width() * scale,
+            visible.height() * scale,
         )
 
     def mousePressEvent(self, event):
@@ -281,8 +286,10 @@ class NodeSearchOverlay(QLineEdit):
         self.hide()
 
     def refresh_candidates(self, text):
-        names = [item.node_id + "  " + self.view.canvas_scene.graph.nodes[item.node_id].name
-                 for item in self.view.canvas_scene.node_items.values()]
+        names = [
+            item.node_id + "  " + self.view.canvas_scene.graph.nodes[item.node_id].name
+            for item in self.view.canvas_scene.node_items.values()
+        ]
         self.completer.setModel(QStringListModel(names, self.completer))
         if text:
             self.completer.setCompletionPrefix(text)
@@ -309,7 +316,9 @@ class CanvasScene(QGraphicsScene):
     graphChanged = Signal()
 
     def __init__(
-        self, graph: Graph | None = None, parent=None,
+        self,
+        graph: Graph | None = None,
+        parent=None,
         command_stack: CommandStack | None = None,
     ) -> None:
         super().__init__(parent)
@@ -512,7 +521,8 @@ class CanvasView(QGraphicsView):
         add_action = menu.addAction("Add Node")
         add_action.triggered.connect(
             lambda: self.canvas_scene.add_node(
-                scene_position if scene_position is not None
+                scene_position
+                if scene_position is not None
                 else self.mapToScene(self.viewport().rect().center())
             )
         )
@@ -530,9 +540,7 @@ class CanvasView(QGraphicsView):
 
     def contextMenuEvent(self, event):
         item = self.itemAt(event.pos())
-        menu = self.build_context_menu(
-            item, self.mapToScene(event.pos())
-        )
+        menu = self.build_context_menu(item, self.mapToScene(event.pos()))
         menu.exec(event.globalPos())
 
     @staticmethod
@@ -540,10 +548,17 @@ class CanvasView(QGraphicsView):
         if not mime_data.hasFormat("application/x-shsb-project-symbol+json"):
             return None
         try:
-            payload = json.loads(bytes(mime_data.data("application/x-shsb-project-symbol+json")).decode("utf-8"))
+            payload = json.loads(
+                bytes(mime_data.data("application/x-shsb-project-symbol+json")).decode("utf-8")
+            )
         except (UnicodeDecodeError, json.JSONDecodeError):
             return None
-        if not isinstance(payload, dict) or payload.get("kind") not in {"python_file", "file", "function", "class"}:
+        if not isinstance(payload, dict) or payload.get("kind") not in {
+            "python_file",
+            "file",
+            "function",
+            "class",
+        }:
             return None
         path = payload.get("path")
         if not isinstance(path, str) or not path:
@@ -556,6 +571,7 @@ class CanvasView(QGraphicsView):
 
     def _add_project_reference(self, payload, position):
         from pathlib import Path
+
         path = Path(payload["path"])
         if self.document_session is not None:
             kind = payload["kind"]
@@ -575,8 +591,7 @@ class CanvasView(QGraphicsView):
             node = Node.create(symbol + "  •  " + path.name, position.x(), position.y(), "callable")
             args = payload.get("args", [])
             node.inputs = [
-                Pin("arg_" + str(i), name, PinDirection.INPUT, "any")
-                for i, name in enumerate(args)
+                Pin("arg_" + str(i), name, PinDirection.INPUT, "any") for i, name in enumerate(args)
             ]
             node.outputs = [Pin("return", "Return", PinDirection.OUTPUT, "any")]
         else:
@@ -609,14 +624,20 @@ class CanvasView(QGraphicsView):
         return {"name": name.strip(), "data_type": data_type}
 
     def dragEnterEvent(self, event) -> None:
-        if self._decode_node_template(event.mimeData()) is not None or self._decode_project_item(event.mimeData()) is not None:
+        if (
+            self._decode_node_template(event.mimeData()) is not None
+            or self._decode_project_item(event.mimeData()) is not None
+        ):
             event.setDropAction(Qt.DropAction.CopyAction)
             event.accept()
         else:
             event.ignore()
 
     def dragMoveEvent(self, event) -> None:
-        if self._decode_node_template(event.mimeData()) is not None or self._decode_project_item(event.mimeData()) is not None:
+        if (
+            self._decode_node_template(event.mimeData()) is not None
+            or self._decode_project_item(event.mimeData()) is not None
+        ):
             event.setDropAction(Qt.DropAction.CopyAction)
             event.accept()
         else:
@@ -627,7 +648,9 @@ class CanvasView(QGraphicsView):
         template = self._decode_node_template(event.mimeData())
         project_item = self._decode_project_item(event.mimeData())
         if template is not None:
-            self.canvas_scene.add_node(scene_position, name=template["name"], data_type=template["data_type"])
+            self.canvas_scene.add_node(
+                scene_position, name=template["name"], data_type=template["data_type"]
+            )
         elif project_item is not None:
             self._add_project_reference(project_item, scene_position)
         else:

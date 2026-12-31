@@ -1,4 +1,5 @@
 """Python source editor with syntax highlighting, line numbers and completion."""
+
 from __future__ import annotations
 
 import builtins
@@ -7,7 +8,15 @@ import re
 from pathlib import Path
 
 from PySide6.QtCore import QRect, QSize, Qt, QStringListModel
-from PySide6.QtGui import QColor, QFont, QKeyEvent, QPainter, QSyntaxHighlighter, QTextCharFormat, QTextFormat
+from PySide6.QtGui import (
+    QColor,
+    QFont,
+    QKeyEvent,
+    QPainter,
+    QSyntaxHighlighter,
+    QTextCharFormat,
+    QTextFormat,
+)
 from PySide6.QtWidgets import QCompleter, QPlainTextEdit, QVBoxLayout, QWidget
 
 
@@ -32,13 +41,15 @@ class PythonHighlighter(QSyntaxHighlighter):
         for word in dir(builtins):
             if not word.startswith("_"):
                 self.rules.append((re.compile(r"\b" + re.escape(word) + r"\b"), style("#82aaff")))
-        self.rules.extend([
-            (re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\''), style("#c3e88d")),
-            (re.compile(r"\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b"), style("#f78c6c")),
-            (re.compile(r"(?<=def )\w+|(?<=class )\w+"), style("#82aaff", True)),
-            (re.compile(r"^\s*@\w+"), style("#ffcb6b")),
-            (re.compile(r"#.*$"), style("#728198", italic=True)),
-        ])
+        self.rules.extend(
+            [
+                (re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\''), style("#c3e88d")),
+                (re.compile(r"\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b"), style("#f78c6c")),
+                (re.compile(r"(?<=def )\w+|(?<=class )\w+"), style("#82aaff", True)),
+                (re.compile(r"^\s*@\w+"), style("#ffcb6b")),
+                (re.compile(r"#.*$"), style("#728198", italic=True)),
+            ]
+        )
 
     def highlightBlock(self, text):
         for pattern, formatting in self.rules:
@@ -69,9 +80,9 @@ class PythonTextEdit(QPlainTextEdit):
         self.cursorPositionChanged.connect(self.highlight_current_line)
         self.update_line_number_area_width(0)
         self.highlighter = PythonHighlighter(self.document())
-        candidates = sorted(set(keyword.kwlist) | {
-            name for name in dir(builtins) if not name.startswith("_")
-        })
+        candidates = sorted(
+            set(keyword.kwlist) | {name for name in dir(builtins) if not name.startswith("_")}
+        )
         self.completer = QCompleter(self)
         self.completer.setModel(QStringListModel(candidates, self.completer))
         self.completer.setWidget(self)
@@ -114,8 +125,12 @@ class PythonTextEdit(QPlainTextEdit):
                 color = "#62c4e8" if block == self.textCursor().block() else "#728198"
                 painter.setPen(QColor(color))
                 painter.drawText(
-                    0, top, self.line_number_area.width() - 7,
-                    self.fontMetrics().height(), Qt.AlignmentFlag.AlignRight, str(number + 1),
+                    0,
+                    top,
+                    self.line_number_area.width() - 7,
+                    self.fontMetrics().height(),
+                    Qt.AlignmentFlag.AlignRight,
+                    str(number + 1),
                 )
             block = block.next()
             top = bottom
@@ -155,12 +170,18 @@ class PythonTextEdit(QPlainTextEdit):
 
     def keyPressEvent(self, event: QKeyEvent):
         if self.completer.popup().isVisible() and event.key() in (
-            Qt.Key.Key_Enter, Qt.Key.Key_Return, Qt.Key.Key_Escape,
-            Qt.Key.Key_Tab, Qt.Key.Key_Backtab,
+            Qt.Key.Key_Enter,
+            Qt.Key.Key_Return,
+            Qt.Key.Key_Escape,
+            Qt.Key.Key_Tab,
+            Qt.Key.Key_Backtab,
         ):
             event.ignore()
             return
-        if event.key() == Qt.Key.Key_Space and event.modifiers() & Qt.KeyboardModifier.ControlModifier:
+        if (
+            event.key() == Qt.Key.Key_Space
+            and event.modifiers() & Qt.KeyboardModifier.ControlModifier
+        ):
             self.show_completions()
             return
         super().keyPressEvent(event)
@@ -192,10 +213,10 @@ class CodeEditor(QWidget):
         candidates = set(keyword.kwlist) | {
             name for name in dir(builtins) if not name.startswith("_")
         }
-        candidates.update(symbol for symbol in symbols if isinstance(symbol, str) and symbol.isidentifier())
-        self.editor.completer.setModel(
-            QStringListModel(sorted(candidates), self.editor.completer)
+        candidates.update(
+            symbol for symbol in symbols if isinstance(symbol, str) and symbol.isidentifier()
         )
+        self.editor.completer.setModel(QStringListModel(sorted(candidates), self.editor.completer))
 
     @property
     def is_modified(self):

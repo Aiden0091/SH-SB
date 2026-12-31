@@ -22,14 +22,11 @@ def make_project(root: Path):
     (root / "src" / "__init__.py").write_text("", encoding="utf-8")
     (package / "__init__.py").write_text("", encoding="utf-8")
     (package / "math_ops.py").write_text(
-        "def multiply(left: int, right: int = 2) -> int:\n"
-        "    return left * right\n",
+        "def multiply(left: int, right: int = 2) -> int:\n    return left * right\n",
         encoding="utf-8",
     )
     (root / "src" / "main.py").write_text(
-        "# Keep this hand-written module comment.\n"
-        "def main():\n"
-        "    return 'original'\n",
+        "# Keep this hand-written module comment.\ndef main():\n    return 'original'\n",
         encoding="utf-8",
     )
     return root / "src" / "main.py", package / "math_ops.py"
@@ -91,7 +88,9 @@ def test_python_file_and_functions_share_one_graph_and_source_document(qapp, tmp
 
     assert len(session.graph.nodes) == 2
     module = next(n for n in session.graph.nodes.values() if n.metadata["kind"] == "module")
-    function = next(n for n in session.graph.nodes.values() if n.metadata["kind"] == "function_definition")
+    function = next(
+        n for n in session.graph.nodes.values() if n.metadata["kind"] == "function_definition"
+    )
     assert module.metadata["import_path"] == "main"
     assert function.metadata["signature"] == "main()"
     assert function.metadata["source_path"] == "src/main.py"
@@ -125,15 +124,12 @@ def test_dragged_function_becomes_real_import_reference_with_signature(qapp, tmp
     value = Node.create("Five", 300, 250, "int")
     value.metadata = {"kind": "value", "expression": "5"}
     session.graph.add_node(value)
-    session.graph.add_connection(
-        Connection.create((value.id, "out"), (reference.id, "arg_0"))
-    )
+    session.graph.add_connection(Connection.create((value.id, "out"), (reference.id, "arg_0")))
     session.save_graph()
 
     restored = HybridDocumentSession(tmp_path, source)
     restored_reference = next(
-        n for n in restored.graph.nodes.values()
-        if n.metadata.get("kind") == "function_reference"
+        n for n in restored.graph.nodes.values() if n.metadata.get("kind") == "function_reference"
     )
     assert restored_reference.metadata["import_path"] == "lib.math_ops"
     assert restored_reference.metadata["parameters"] == ["left", "right"]
@@ -143,25 +139,26 @@ def test_apply_blueprint_to_code_preserves_manual_source_and_is_idempotent(qapp,
     source, target = make_project(tmp_path)
     session = HybridDocumentSession(tmp_path, source)
     function = next(
-        n for n in session.graph.nodes.values()
-        if n.metadata.get("kind") == "function_definition"
+        n for n in session.graph.nodes.values() if n.metadata.get("kind") == "function_definition"
     )
     function.name = "entry_point"
     assert session.refresh_from_source(
         source.read_text(encoding="utf-8") + "# unrelated code edit\\n"
     )
-    assert next(
-        node for node in session.graph.nodes.values()
-        if node.metadata.get("kind") == "function_definition"
-    ).name == "entry_point"
+    assert (
+        next(
+            node
+            for node in session.graph.nodes.values()
+            if node.metadata.get("kind") == "function_definition"
+        ).name
+        == "entry_point"
+    )
     reference = session.add_function_reference(target, "multiply", 500, 250)
     session.add_file_reference(target, 650, 300)
     value = Node.create("Five", 300, 250, "int")
     value.metadata = {"kind": "value", "expression": "5"}
     session.graph.add_node(value)
-    session.graph.add_connection(
-        Connection.create((value.id, "out"), (reference.id, "arg_0"))
-    )
+    session.graph.add_connection(Connection.create((value.id, "out"), (reference.id, "arg_0")))
 
     output = session.apply_blueprint_to_source(source.read_text(encoding="utf-8"))
     assert "# Keep this hand-written module comment." in output
@@ -169,7 +166,8 @@ def test_apply_blueprint_to_code_preserves_manual_source_and_is_idempotent(qapp,
     assert "from lib.math_ops import multiply as __shsb_" + reference.id[:8] in output
     assert "__shsb_" + reference.id[:8] + "(left=5, right=2)" in output
     file_alias = next(
-        node.id[:8] for node in session.graph.nodes.values()
+        node.id[:8]
+        for node in session.graph.nodes.values()
         if node.metadata.get("kind") == "file_reference"
     )
     assert "import lib.math_ops as __shsb_" + file_alias in output
@@ -206,14 +204,18 @@ def test_canvas_accepts_real_project_function_drop_and_tracks_document(qapp, tmp
     function_item = src_item.child(0)
     mime = explorer.mime_data_for_item(function_item)
     event = QDropEvent(
-        QPointF(380, 260), Qt.DropAction.CopyAction, mime,
-        Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier,
+        QPointF(380, 260),
+        Qt.DropAction.CopyAction,
+        mime,
+        Qt.MouseButton.LeftButton,
+        Qt.KeyboardModifier.NoModifier,
     )
     view.dropEvent(event)
     qapp.processEvents()
 
     references = [
-        node for node in session.graph.nodes.values()
+        node
+        for node in session.graph.nodes.values()
         if node.metadata.get("kind") == "function_reference"
     ]
     assert len(references) == 1
@@ -221,8 +223,7 @@ def test_canvas_accepts_real_project_function_drop_and_tracks_document(qapp, tmp
     assert event.isAccepted()
     assert view.canvas_scene.undo()
     assert not any(
-        node.metadata.get("kind") == "function_reference"
-        for node in session.graph.nodes.values()
+        node.metadata.get("kind") == "function_reference" for node in session.graph.nodes.values()
     )
     view.close()
 
@@ -285,9 +286,7 @@ def test_canvas_context_menu_actions_are_wired(qapp):
     view.show()
     qapp.processEvents()
 
-    menu = view.build_context_menu(
-        scene.node_items[node.id], QPointF(220, 220)
-    )
+    menu = view.build_context_menu(scene.node_items[node.id], QPointF(220, 220))
     actions = {action.text(): action for action in menu.actions()}
     assert {"Add Node", "Delete Selected", "Group Selected", "Frame All Nodes"}.issubset(actions)
     actions["Add Node"].trigger()
@@ -308,6 +307,8 @@ def test_file_and_function_nodes_are_persisted_in_same_sidecar(qapp, tmp_path):
 
     restored = HybridDocumentSession(tmp_path, source)
     restored_kinds = {node.metadata.get("kind") for node in restored.graph.nodes.values()}
-    assert {"module", "file_reference", "function_reference", "function_definition"}.issubset(restored_kinds)
+    assert {"module", "file_reference", "function_reference", "function_definition"}.issubset(
+        restored_kinds
+    )
     assert any(node.id == module.id for node in restored.graph.nodes.values())
     assert any(node.id == function.id for node in restored.graph.nodes.values())

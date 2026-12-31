@@ -1,5 +1,7 @@
 """Cohesive dark and light visual system for SH-SB."""
+
 from PySide6.QtWidgets import QApplication
+
 
 class ThemeManager:
     THEMES = {
