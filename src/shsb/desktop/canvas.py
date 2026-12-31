@@ -24,6 +24,8 @@ from shsb.core.graph import (
     GraphValidationError,
     Node,
     NodeGroup,
+    Pin,
+    PinDirection,
 )
 
 NODE_TEMPLATE_MIME = "application/x-shsb-node-template+json"
@@ -38,15 +40,18 @@ class NodeItem(QGraphicsRectItem):
         super().__init__(0, 0, 190, height)
         self.node_id = node.id
         self.setPos(node.x, node.y)
-        self.setBrush(QBrush(QColor("#303b4a")))
-        self.setPen(QPen(QColor("#8293a8"), 1.5))
+        self.data_type = node.inputs[0].data_type if node.inputs else "any"
+        self.setBrush(QBrush(QColor("#202b38")))
+        self.setPen(QPen(QColor("#536579"), 1.5))
         self.setFlag(QGraphicsRectItem.GraphicsItemFlag.ItemIsMovable)
         self.setFlag(QGraphicsRectItem.GraphicsItemFlag.ItemIsSelectable)
         self.setFlag(QGraphicsRectItem.GraphicsItemFlag.ItemSendsGeometryChanges)
         self.setZValue(1)
         title = QGraphicsTextItem(node.name, self)
-        title.setDefaultTextColor(QColor("#f4f7fb"))
+        title.setDefaultTextColor(QColor("#f7f9fc"))
         title.setPos(12, 7)
+        title.setTextWidth(164)
+        self.setToolTip("Type: " + self.data_type + "\\nNode ID: " + node.id)
         self.pins: dict[str, QPointF] = {}
         for pins, x, is_input in ((node.inputs, 0, True), (node.outputs, 190, False)):
             for index, pin in enumerate(pins):
@@ -60,6 +65,27 @@ class NodeItem(QGraphicsRectItem):
                 label.setDefaultTextColor(QColor("#dce4ed"))
                 label.setPos(10 if is_input else 105, y - 12)
                 self.pins[pin.id] = QPointF(x, y)
+
+    def paint(self, painter, option, widget=None):
+        colors = {
+            "any": ("#34445a", "#8aa6c8"),
+            "int": ("#173e58", "#48b9e8"),
+            "float": ("#44345e", "#b18af4"),
+            "str": ("#17483f", "#55c6a4"),
+            "bool": ("#59401e", "#e7ad52"),
+        }
+        header, accent = colors.get(self.data_type, colors["any"])
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(QPen(QColor(accent), 1.6 if self.isSelected() else 1.1))
+        painter.setBrush(QBrush(QColor("#202b38")))
+        painter.drawRoundedRect(self.rect(), 9, 9)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(QColor(header)))
+        painter.drawRoundedRect( self.rect().adjusted(1, 1, -1, -max(1, self.rect().height()-38)), 8, 8)
+        if self.isSelected():
+            painter.setPen(QPen(QColor("#e8f1ff"), 1, Qt.PenStyle.DashLine))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawRoundedRect(self.rect().adjusted(3,3,-3,-3),7,7)
 
     def pin_position(self, pin_id: str) -> QPointF:
         return self.mapToScene(self.pins[pin_id])
@@ -262,6 +288,44 @@ class CanvasView(QGraphicsView):
         self._pan: QPoint | None = None
 
     @staticmethod
+    def _decode_project_item(mime_data):
+        if not mime_data.hasFormat("application/x-shsb-project-symbol+json"):
+            return None
+        try:
+            payload = json.loads(bytes(mime_data.data("application/x-shsb-project-symbol+json")).decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            return None
+        if not isinstance(payload, dict) or payload.get("kind") not in {"python_file", "file", "function", "class"}:
+            return None
+        path = payload.get("path")
+        if not isinstance(path, str) or not path:
+            return None
+        if payload.get("kind") == "function":
+            args = payload.get("args", [])
+            if not isinstance(args, list) or any(not isinstance(arg, str) for arg in args):
+                return None
+        return payload
+
+    def _add_project_reference(self, payload, position):
+        from pathlib import Path
+        path = Path(payload["path"])
+        kind = payload["kind"]
+        if kind == "function":
+            symbol = payload.get("name", "function")
+            node = Node.create(symbol + "  •  " + path.name, position.x(), position.y(), "any")
+            args = payload.get("args", [])
+            node.inputs = [Pin("arg_" + str(i), name, PinDirection.INPUT, "any") for i, name in enumerate(args)]
+            node.outputs = [Pin("return", "Return", PinDirection.OUTPUT, "any")]
+        else:
+            label = path.name if kind != "class" else payload.get("name", path.stem)
+            node = Node.create(label, position.x(), position.y(), "any")
+            node.inputs = [Pin("context", "Context", PinDirection.INPUT, "any")]
+            node.outputs = [Pin("reference", "Reference", PinDirection.OUTPUT, "any")]
+        self.canvas_scene.commands.execute(lambda graph: graph.add_node(node))
+        self.canvas_scene.rebuild()
+        self._show_status("Added " + kind + " reference: " + path.name)
+
+    @staticmethod
     def _decode_node_template(mime_data) -> dict | None:
         if not mime_data.hasFormat(NODE_TEMPLATE_MIME):
             return None
@@ -283,28 +347,30 @@ class CanvasView(QGraphicsView):
         return {"name": name.strip(), "data_type": data_type}
 
     def dragEnterEvent(self, event) -> None:
-        if self._decode_node_template(event.mimeData()) is not None:
+        if self._decode_node_template(event.mimeData()) is not None or self._decode_project_item(event.mimeData()) is not None:
             event.setDropAction(Qt.DropAction.CopyAction)
             event.accept()
         else:
             event.ignore()
 
     def dragMoveEvent(self, event) -> None:
-        if self._decode_node_template(event.mimeData()) is not None:
+        if self._decode_node_template(event.mimeData()) is not None or self._decode_project_item(event.mimeData()) is not None:
             event.setDropAction(Qt.DropAction.CopyAction)
             event.accept()
         else:
             event.ignore()
 
     def dropEvent(self, event) -> None:
+        scene_position = self.mapToScene(event.position().toPoint())
         template = self._decode_node_template(event.mimeData())
-        if template is None:
+        project_item = self._decode_project_item(event.mimeData())
+        if template is not None:
+            self.canvas_scene.add_node(scene_position, name=template["name"], data_type=template["data_type"])
+        elif project_item is not None:
+            self._add_project_reference(project_item, scene_position)
+        else:
             event.ignore()
             return
-        scene_position = self.mapToScene(event.position().toPoint())
-        self.canvas_scene.add_node(
-            scene_position, name=template["name"], data_type=template["data_type"]
-        )
         event.setDropAction(Qt.DropAction.CopyAction)
         event.accept()
 
