@@ -6,9 +6,12 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction
-from PySide6.QtWidgets import QDockWidget, QFileDialog, QLabel, QListWidget, QMainWindow, QMessageBox, QPlainTextEdit, QTabWidget, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QDockWidget, QFileDialog, QLabel, QListWidget, QMainWindow, QMessageBox,
+    QPlainTextEdit, QTabWidget, QWidget,
+)
 
-from shsb.core.graph import GraphStore
+from shsb.core.graph import Graph, GraphStore
 from shsb.desktop.canvas import CanvasScene, CanvasView
 from shsb.desktop.theme import ThemeManager
 
@@ -44,14 +47,20 @@ class MainWindow(QMainWindow):
         self.resize(1400, 900)
         self.workspace = WorkspaceArea(self)
         self.setCentralWidget(self.workspace)
-        self.sidebar_dock = self._dock("Project", QListWidget(), Qt.DockWidgetArea.LeftDockWidgetArea)
+        self.sidebar_dock = self._dock(
+            "Project", QListWidget(), Qt.DockWidgetArea.LeftDockWidgetArea
+        )
         self.sidebar_dock.widget().addItems(["Workspaces", "Canvas", "Graph"])
         self.properties = QLabel("Select a node to inspect its properties.")
-        self.properties_dock = self._dock("Properties", self.properties, Qt.DockWidgetArea.RightDockWidgetArea)
+        self.properties_dock = self._dock(
+            "Properties", self.properties, Qt.DockWidgetArea.RightDockWidgetArea
+        )
         self.console = QPlainTextEdit()
         self.console.setReadOnly(True)
         self.console.appendPlainText("SH-SB ready.")
-        self.console_dock = self._dock("Console", self.console, Qt.DockWidgetArea.BottomDockWidgetArea)
+        self.console_dock = self._dock(
+            "Console", self.console, Qt.DockWidgetArea.BottomDockWidgetArea
+        )
         self.statusBar().showMessage("Ready")
         self.theme = "dark"
         self._menus()
@@ -60,8 +69,10 @@ class MainWindow(QMainWindow):
         dock = QDockWidget(title, self)
         dock.setObjectName(f"dock_{title.lower()}")
         dock.setWidget(widget)
-        dock.setFeatures(QDockWidget.DockWidgetFeature.DockWidgetMovable |
-                         QDockWidget.DockWidgetFeature.DockWidgetFloatable)
+        dock.setFeatures(
+            QDockWidget.DockWidgetFeature.DockWidgetMovable
+            | QDockWidget.DockWidgetFeature.DockWidgetFloatable
+        )
         self.addDockWidget(area, dock)
         return dock
 
@@ -72,18 +83,35 @@ class MainWindow(QMainWindow):
         self._action(file_menu, "Save Graph…", "Ctrl+S", self.save_graph)
         file_menu.addSeparator()
         self._action(file_menu, "Exit", "Alt+F4", self.close)
+
         graph_menu = self.menuBar().addMenu("Graph")
         self._action(graph_menu, "Add Node", "Ctrl+Shift+N", self.add_node)
         self._action(graph_menu, "Group Selected", "Ctrl+G", self.group_selected)
-        self._action(graph_menu, "Undo", "Ctrl+Z", lambda: self.workspace.current_canvas().canvas_scene.undo())
-        self._action(graph_menu, "Redo", "Ctrl+Y", lambda: self.workspace.current_canvas().canvas_scene.redo())
+        self._action(
+            graph_menu, "Undo", "Ctrl+Z",
+            lambda checked=False: self.workspace.current_canvas().canvas_scene.undo(),
+        )
+        self._action(
+            graph_menu, "Redo", "Ctrl+Y",
+            lambda checked=False: self.workspace.current_canvas().canvas_scene.redo(),
+        )
+
         view_menu = self.menuBar().addMenu("View")
         theme_menu = view_menu.addMenu("Theme")
         for name in ("dark", "light"):
-            self._action(theme_menu, name.title(), "", lambda selected=name: self.set_theme(selected))
+            self._action(
+                theme_menu, name.title(), "",
+                lambda checked=False, selected=name: self.set_theme(selected),
+            )
         language_menu = view_menu.addMenu("Language")
-        self._action(language_menu, "English", "", lambda: self.set_language("en"))
-        self._action(language_menu, "فارسی", "", lambda: self.set_language("fa"))
+        self._action(
+            language_menu, "English", "",
+            lambda checked=False: self.set_language("en"),
+        )
+        self._action(
+            language_menu, "فارسی", "",
+            lambda checked=False: self.set_language("fa"),
+        )
 
     def _action(self, menu, text: str, shortcut: str, callback) -> None:
         action = QAction(text, self)
@@ -102,7 +130,9 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage("Select at least two nodes.", 2500)
 
     def save_graph(self) -> None:
-        path, _ = QFileDialog.getSaveFileName(self, "Save Graph", "", "SH-SB Graph (*.json)")
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Save Graph", "", "SH-SB Graph (*.json)"
+        )
         if path:
             try:
                 GraphStore.save(self.workspace.current_canvas().canvas_scene.graph, Path(path))
@@ -111,10 +141,11 @@ class MainWindow(QMainWindow):
                 QMessageBox.critical(self, "Save failed", str(error))
 
     def open_graph(self) -> None:
-        path, _ = QFileDialog.getOpenFileName(self, "Open Graph", "", "SH-SB Graph (*.json)")
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Open Graph", "", "SH-SB Graph (*.json)"
+        )
         if path:
             try:
-                from shsb.core.graph import Graph
                 graph = GraphStore.load(Path(path))
                 view = CanvasView(CanvasScene(graph), self.workspace)
                 self.workspace.addTab(view, Path(path).stem)
@@ -124,6 +155,7 @@ class MainWindow(QMainWindow):
 
     def set_theme(self, name: str) -> None:
         from PySide6.QtWidgets import QApplication
+
         app = QApplication.instance()
         if app is not None:
             ThemeManager.apply(app, name)
@@ -131,9 +163,14 @@ class MainWindow(QMainWindow):
 
     def set_language(self, language: str) -> None:
         from PySide6.QtWidgets import QApplication
+
         app = QApplication.instance()
         if app is not None:
-            app.setLayoutDirection(Qt.LayoutDirection.RightToLeft if language == "fa"
-                                   else Qt.LayoutDirection.LeftToRight)
-        self.statusBar().showMessage("زبان فارسی فعال شد." if language == "fa"
-                                     else "English enabled.", 2500)
+            app.setLayoutDirection(
+                Qt.LayoutDirection.RightToLeft
+                if language == "fa"
+                else Qt.LayoutDirection.LeftToRight
+            )
+        self.statusBar().showMessage(
+            "زبان فارسی فعال شد." if language == "fa" else "English enabled.", 2500
+        )
