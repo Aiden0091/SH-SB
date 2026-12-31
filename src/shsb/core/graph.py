@@ -397,6 +397,11 @@ class CommandStack:
         self._undo = self._undo[-self.limit :]
         self._redo.clear()
 
+    def clear(self) -> None:
+        """Clear history after an external source-of-truth refresh."""
+        self._undo.clear()
+        self._redo.clear()
+
     def undo(self) -> bool:
         if not self._undo:
             return False

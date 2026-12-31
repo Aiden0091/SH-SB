@@ -1,37 +1,65 @@
 # SH-SB Phase 3.1 — Hybrid IDE / Blueprint UX
 
-## Product direction
-SH-SB is a hybrid Python IDE and visual programming environment. Project files should be first-class documents with source and graph representations. The intended interaction model combines node-based creative tools and visual scripting with a conventional Python IDE. Python remains the source of truth.
+## Goal and acceptance contract
 
-## UX principles
-- One project, multiple representations: source and graph views share project context.
-- Code remains authoritative: visual operations must not silently rewrite source until a reversible synchronization contract exists.
-- Discoverability: every visible control must work or be visibly disabled with an explanation.
-- Contextual inspector: properties reflect the current selection.
-- Typed visual language: node categories have distinct headers, labels and data-type colors.
-- Progressive disclosure: explorer, palette, inspector, console and editor are dockable and resizable.
-- Keyboard-first: common actions have shortcuts and appear in menus.
+A Python source file is a single shared document with two views: **Code** and **Blueprint**. Code remains authoritative. Blueprint structure is derived from Python AST and persisted in a project sidecar. Dragging a project function into another file's Blueprint creates a typed callable reference; an explicit apply command generates imports and call scaffolding into a managed source block.
 
-## Phase 3.1 scope
-- Project explorer for Python and common project files.
-- Source editor surface with explicit save support.
-- Graph and code workspace modes.
-- Dragging Python files, classes and top-level functions from the project explorer onto the graph creates visual reference nodes.
-- Function nodes expose parsed parameter names as input pins.
-- Context-aware node inspector.
-- Differentiated node rendering and cohesive dark/light design system.
-- Existing graph model, validation, undo/redo and JSON persistence remain the foundation.
+## User-facing capabilities
 
-## Safety and correctness boundaries
-- Dragged function references are visual references, not executable imported calls yet.
-- Python source is indexed with ast and never executed during indexing.
-- Syntax errors and unreadable files do not crash the explorer.
-- File writes happen only through explicit Save.
-- This milestone does not claim bidirectional code/graph synchronization, Python execution, debugger, type inference or language-server support.
+- Python editor: syntax highlighting for Python keywords, built-ins, strings, numbers, decorators, comments and definitions; line-number gutter; Ctrl+Space and prefix completion for built-ins, keywords and project-level functions/classes.
+- Multi-file workspace: opening a Python file creates paired Code and Blueprint tabs backed by one `HybridDocumentSession`.
+- File-as-node: each opened Python file has a module node; dragging another file into the Blueprint adds a module reference node.
+- Function-as-node: top-level functions are parsed without executing source. Their parameter names, annotations, default values, signature and import path become node metadata and input pins.
+- Real project imports: a dragged function reference is resolved against the current project root and becomes a generated import/call scaffold when Apply Blueprint is requested.
+- Safe synchronization: Code edits are debounced and reparsed into graph definitions. Syntax errors leave the last valid graph intact. Graph-to-Code applies only definition-name changes and a managed import/call block. Text outside those targeted edits and the managed block is retained.
+- Graph UX: type/category-specific node headers, curved directional connections, node search (Ctrl+K), right-click context actions, clickable mini-map, pan/zoom, selection, grouping, delete and Undo/Redo.
+- Project Explorer: Python files, top-level functions, classes and methods are indexed using `ast`; source files are never imported or executed during indexing.
 
-## Follow-up milestones
-1. Add stable file/symbol identity to graph schema and migration tests.
-2. Implement bidirectional document synchronization and conflict resolution.
-3. Add import resolution, signature/type extraction and safe call-node generation.
-4. Add code generation, validation and execution behind explicit user actions.
-5. Add accessibility, command palette, recent projects and visual regression coverage.
+## Data layout
+
+For source file `src/app/main.py`, the graph sidecar is stored under:
+
+```text
+.shsb/graphs/src/app/main.py.graph.json
+```
+
+The graph schema stores stable node ids and JSON-safe metadata including node kind, source path, import path, symbol, parameter list, defaults, signature, and original function name. Python source stays in its normal project path.
+
+## Synchronization safety
+
+- Typing in Code updates the graph view only after successful AST parsing.
+- Incomplete or syntactically invalid source does not overwrite the last valid graph.
+- Drag & Drop never changes the source file.
+- Apply Blueprint stages changes in the Code editor; the user must explicitly save with Ctrl+S.
+- Generated imports and calls are isolated between:
+  - `# <shsb:generated-imports-and-calls>`
+  - `# </shsb:generated-imports-and-calls>`
+- Multiple generated blocks cause synchronization to stop rather than risk rewriting ambiguous content.
+- Function calls use pin connections as argument expressions. Unconnected required parameters are emitted as `None` with a TODO comment.
+- Function references target top-level Python functions. Class methods are indexed for discovery but are not callable reference nodes in this milestone.
+- Full arbitrary Python Code-to-Graph round-tripping, control-flow reconstruction, debugger integration and safe execution remain later milestones.
+
+## Automated test commands
+
+```powershell
+uv sync --group dev --locked
+uv run ruff format --check .
+uv run ruff check .
+$env:QT_QPA_PLATFORM = "offscreen"
+uv run pytest -ra
+uv run python scripts/phase3_smoke.py
+```
+
+## Required acceptance tests
+
+1. Syntax highlighting, line numbers, completion popup and insertion.
+2. Code and Blueprint tabs share the same session and graph model.
+3. Drag a top-level function from another project file; verify fully qualified import path, signature, parameter pins, sidecar persistence, and generated import/call output.
+4. Modify a Python file and verify AST graph refresh; apply a graph rename/call and verify only managed source areas change; malformed source must not destroy the previous graph.
+5. Exercise node search, right-click actions, mini-map navigation, drag-drop, connections and Undo/Redo using QtTest.
+6. Open several Python files and verify paired tabs, project navigation and per-file sidecars.
+7. CI must pass on Windows and Ubuntu, including Ruff formatting/lint, all pytest UI/model tests and the 30-node/50-connection render smoke test.
+
+## Definition of done
+
+Do not mark Phase 3.1 complete until every listed acceptance item is covered by tests, the GitHub Actions matrix is green on both operating systems, and an interactive desktop smoke test is completed. No merge to the default branch is implied by a green CI run.

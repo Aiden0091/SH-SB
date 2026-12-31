@@ -3,8 +3,8 @@
 import json
 from uuid import uuid4
 
-from PySide6.QtCore import QMimeData, QPoint, QPointF, Qt
-from PySide6.QtGui import QBrush, QColor, QDrag, QPainter, QPainterPath, QPen
+from PySide6.QtCore import QMimeData, QPoint, QPointF, Qt, Signal
+from PySide6.QtGui import QBrush, QColor, QDrag, QPainter, QPainterPath, QPen, QShortcut, QPolygonF
 from PySide6.QtWidgets import (
     QGraphicsEllipseItem,
     QGraphicsItem,
@@ -15,6 +15,11 @@ from PySide6.QtWidgets import (
     QGraphicsView,
     QListWidget,
     QListWidgetItem,
+    QCompleter,
+    QLineEdit,
+    QMenu,
+    QStringListModel,
+    QWidget,
 )
 
 from shsb.core.graph import (
@@ -32,6 +37,40 @@ NODE_TEMPLATE_MIME = "application/x-shsb-node-template+json"
 SUPPORTED_NODE_TYPES = {"any", "bool", "int", "float", "str"}
 
 
+class ConnectionGraphicItem(QGraphicsPathItem):
+    """Smooth typed connection with a directional arrow head."""
+
+    def __init__(self, edge: Connection, color: str):
+        super().__init__()
+        self.edge_id = edge.id
+        self.color = QColor(color)
+        self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable)
+        self.setZValue(0)
+
+    def paint(self, painter, option, widget=None):
+        pen = QPen(self.color, 2.5 if self.isSelected() else 1.8)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(pen)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawPath(self.path())
+        end = self.path().pointAtPercent(1.0)
+        previous = self.path().pointAtPercent(0.97)
+        dx = end.x() - previous.x()
+        dy = end.y() - previous.y()
+        length = max(1.0, (dx * dx + dy * dy) ** 0.5)
+        ux, uy = dx / length, dy / length
+        size = 10.0
+        side = 4.5
+        base = QPointF(end.x() - ux * size, end.y() - uy * size)
+        left = QPointF(base.x() - uy * side, base.y() + ux * side)
+        right = QPointF(base.x() + uy * side, base.y() - ux * side)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(self.color)
+        painter.drawPolygon(QPolygonF([end, left, right]))
+
+
 class NodeItem(QGraphicsRectItem):
     """Visual representation of one graph node and its pins."""
 
@@ -40,7 +79,9 @@ class NodeItem(QGraphicsRectItem):
         super().__init__(0, 0, 190, height)
         self.node_id = node.id
         self.setPos(node.x, node.y)
-        self.data_type = node.inputs[0].data_type if node.inputs else "any"
+        self.data_type = node.metadata.get(
+            "node_type", node.inputs[0].data_type if node.inputs else "any"
+        )
         self.setBrush(QBrush(QColor("#202b38")))
         self.setPen(QPen(QColor("#536579"), 1.5))
         self.setFlag(QGraphicsRectItem.GraphicsItemFlag.ItemIsMovable)
@@ -51,6 +92,12 @@ class NodeItem(QGraphicsRectItem):
         title.setDefaultTextColor(QColor("#f7f9fc"))
         title.setPos(12, 7)
         title.setTextWidth(164)
+        signature = node.metadata.get("signature")
+        if signature:
+            subtitle = QGraphicsTextItem(signature, self)
+            subtitle.setDefaultTextColor(QColor("#a9b9cc"))
+            subtitle.setTextWidth(164)
+            subtitle.setPos(12, 27)
         self.setToolTip("Type: " + self.data_type + "\\nNode ID: " + node.id)
         self.pins: dict[str, QPointF] = {}
         for pins, x, is_input in ((node.inputs, 0, True), (node.outputs, 190, False)):
@@ -73,6 +120,9 @@ class NodeItem(QGraphicsRectItem):
             "float": ("#44345e", "#b18af4"),
             "str": ("#17483f", "#55c6a4"),
             "bool": ("#59401e", "#e7ad52"),
+            "module": ("#274e62", "#55bce6"),
+            "function": ("#354b72", "#88aef6"),
+            "callable": ("#4d3b68", "#c3a0ff"),
         }
         header, accent = colors.get(self.data_type, colors["any"])
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -141,15 +191,132 @@ class NodePalette(QListWidget):
         drag.exec(Qt.DropAction.CopyAction)
 
 
+
+class MiniMapOverlay(QWidget):
+    """Clickable overview of all nodes and the current viewport."""
+
+    def __init__(self, view):
+        super().__init__(view.viewport())
+        self.view = view
+        self.setObjectName("canvas_minimap")
+        self.setFixedSize(190, 132)
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.setStyleSheet("background:#151c26;border:1px solid #52657c;border-radius:8px;")
+        self.raise_()
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.fillRect(self.rect(), QColor("#151c26"))
+        scene = self.view.canvas_scene
+        nodes = list(scene.node_items.values())
+        if not nodes:
+            painter.setPen(QColor("#728198"))
+            painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, "Canvas overview")
+            return
+        bounds = scene.itemsBoundingRect().adjusted(-35, -35, 35, 35)
+        if bounds.width() <= 0 or bounds.height() <= 0:
+            return
+        area = self.rect().adjusted(9, 9, -9, -9)
+        sx = area.width() / bounds.width()
+        sy = area.height() / bounds.height()
+        scale = min(sx, sy)
+        def point(x, y):
+            return QPointF(
+                area.left() + (x - bounds.left()) * scale,
+                area.top() + (y - bounds.top()) * scale,
+            )
+        for item in nodes:
+            rect = item.sceneBoundingRect()
+            top_left = point(rect.left(), rect.top())
+            width = max(3.0, rect.width() * scale)
+            height = max(2.0, rect.height() * scale)
+            colors = {"int":"#48b9e8","float":"#b18af4","str":"#55c6a4","bool":"#e7ad52"}
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(colors.get(item.data_type, "#8aa6c8")))
+            painter.drawRoundedRect(top_left.x(), top_left.y(), width, height, 2, 2)
+        visible = self.view.mapToScene(self.view.viewport().rect()).boundingRect()
+        top_left = point(visible.left(), visible.top())
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor("#ffffff"), 1))
+        painter.drawRect(
+            top_left.x(), top_left.y(),
+            visible.width() * scale, visible.height() * scale,
+        )
+
+    def mousePressEvent(self, event):
+        scene = self.view.canvas_scene
+        bounds = scene.itemsBoundingRect().adjusted(-35, -35, 35, 35)
+        if bounds.width() > 0 and bounds.height() > 0:
+            area = self.rect().adjusted(9, 9, -9, -9)
+            scale = min(area.width() / bounds.width(), area.height() / bounds.height())
+            x = bounds.left() + (event.position().x() - area.left()) / scale
+            y = bounds.top() + (event.position().y() - area.top()) / scale
+            self.view.centerOn(x, y)
+            self.update()
+        super().mousePressEvent(event)
+
+
+class NodeSearchOverlay(QLineEdit):
+    """Fast node finder shown directly on the canvas."""
+
+    def __init__(self, view):
+        super().__init__(view.viewport())
+        self.view = view
+        self.setObjectName("node_search")
+        self.setPlaceholderText("Search nodes…  (Ctrl+K)")
+        self.setClearButtonEnabled(True)
+        self.setFixedWidth(260)
+        self.setStyleSheet(
+            "QLineEdit{background:#202b38;border:1px solid #536579;border-radius:7px;"
+            "padding:7px 10px;color:#eaf0f7;}"
+            "QLineEdit:focus{border-color:#58b9df;}"
+        )
+        self.completer = QCompleter(self)
+        self.completer.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
+        self.completer.setCompletionMode(QCompleter.CompletionMode.PopupCompletion)
+        self.setCompleter(self.completer)
+        self.returnPressed.connect(self.locate_current)
+        self.textChanged.connect(self.refresh_candidates)
+        self.hide()
+
+    def refresh_candidates(self, text):
+        names = [item.node_id + "  " + self.view.canvas_scene.graph.nodes[item.node_id].name
+                 for item in self.view.canvas_scene.node_items.values()]
+        self.completer.setModel(QStringListModel(names, self.completer))
+        if text:
+            self.completer.setCompletionPrefix(text)
+            self.completer.complete()
+
+    def locate_current(self):
+        query = self.text().strip().casefold()
+        if not query:
+            return
+        for node_id, item in self.view.canvas_scene.node_items.items():
+            name = self.view.canvas_scene.graph.nodes[node_id].name
+            if query in name.casefold() or query in node_id.casefold():
+                self.view.centerOn(item)
+                item.setSelected(True)
+                self.view.setFocus()
+                self.hide()
+                return
+        self.setToolTip("No matching node found")
+
+
 class CanvasScene(QGraphicsScene):
     """Qt scene that delegates graph invariants and history to the domain layer."""
 
-    def __init__(self, graph: Graph | None = None, parent=None) -> None:
+    graphChanged = Signal()
+
+    def __init__(
+        self, graph: Graph | None = None, parent=None,
+        command_stack: CommandStack | None = None,
+    ) -> None:
         super().__init__(parent)
         self.graph = graph or Graph()
-        self.commands = CommandStack(self.graph)
+        self.commands = command_stack or CommandStack(self.graph)
         self.node_items: dict[str, NodeItem] = {}
-        self.connection_items: dict[str, QGraphicsPathItem] = {}
+        self.connection_items: dict[str, ConnectionGraphicItem] = {}
         self.pending_pin: tuple[str, str] | None = None
         self.setSceneRect(-3000, -3000, 6000, 6000)
         self.rebuild()
@@ -174,9 +341,16 @@ class CanvasScene(QGraphicsScene):
         return path
 
     def _draw_connection(self, edge: Connection) -> None:
-        item = QGraphicsPathItem()
-        item.setPen(QPen(QColor("#70a8e8"), 2))
-        item.setZValue(0)
+        source = self.graph.nodes[edge.source_node_id]
+        pin = source.pin(edge.source_pin_id)
+        colors = {
+            "int": "#48b9e8",
+            "float": "#b18af4",
+            "str": "#55c6a4",
+            "bool": "#e7ad52",
+            "any": "#8aa6c8",
+        }
+        item = ConnectionGraphicItem(edge, colors.get(pin.data_type, "#8aa6c8"))
         self.addItem(item)
         self.connection_items[edge.id] = item
         item.setPath(self._connection_path(edge))
@@ -203,6 +377,7 @@ class CanvasScene(QGraphicsScene):
         node = Node.create(name, point.x(), point.y(), data_type)
         self.commands.execute(lambda graph: graph.add_node(node))
         self.rebuild()
+        self.graphChanged.emit()
         return node
 
     def connect_pins(self, first: tuple[str, str], second: tuple[str, str]) -> None:
@@ -214,12 +389,14 @@ class CanvasScene(QGraphicsScene):
         self.commands.execute(lambda graph: graph.add_connection(edge))
         self.pending_pin = None
         self.rebuild()
+        self.graphChanged.emit()
 
     def undo(self) -> bool:
         changed = self.commands.undo()
         if changed:
             self.pending_pin = None
             self.rebuild()
+            self.graphChanged.emit()
         return changed
 
     def redo(self) -> bool:
@@ -227,6 +404,7 @@ class CanvasScene(QGraphicsScene):
         if changed:
             self.pending_pin = None
             self.rebuild()
+            self.graphChanged.emit()
         return changed
 
     def delete_selected(self) -> int:
@@ -240,6 +418,7 @@ class CanvasScene(QGraphicsScene):
 
         self.commands.execute(remove_nodes)
         self.rebuild()
+        self.graphChanged.emit()
         return len(node_ids)
 
     def group_selected(self) -> bool:
@@ -252,6 +431,7 @@ class CanvasScene(QGraphicsScene):
         except GraphValidationError:
             return False
         self.rebuild()
+        self.graphChanged.emit()
         return True
 
     def commit_positions(self, before: dict[str, QPointF]) -> None:
@@ -271,13 +451,22 @@ class CanvasScene(QGraphicsScene):
 
         self.commands.execute(apply_positions)
         self.rebuild()
+        self.graphChanged.emit()
 
 
 class CanvasView(QGraphicsView):
     """Canvas viewport with node creation, linking, selection, zoom and pan."""
 
-    def __init__(self, scene: CanvasScene | None = None, parent=None) -> None:
-        self.canvas_scene = scene or CanvasScene()
+    applyBlueprintRequested = Signal()
+
+    def __init__(self, scene: CanvasScene | None = None, parent=None, session=None) -> None:
+        self.document_session = session
+        self.canvas_scene = scene or CanvasScene(
+            session.graph if session is not None else None,
+            command_stack=session.commands if session is not None else None,
+        )
+        if session is not None:
+            self.canvas_scene.commands = session.commands
         super().__init__(self.canvas_scene, parent)
         self.setRenderHint(QPainter.RenderHint.Antialiasing)
         self.setDragMode(QGraphicsView.DragMode.RubberBandDrag)
@@ -286,6 +475,65 @@ class CanvasView(QGraphicsView):
         self.viewport().setAcceptDrops(True)
         self._before: dict[str, QPointF] = {}
         self._pan: QPoint | None = None
+        self.search_overlay = NodeSearchOverlay(self)
+        self.minimap = MiniMapOverlay(self)
+        shortcut = QShortcut("Ctrl+K", self)
+        shortcut.activated.connect(self.show_node_search)
+        apply_shortcut = QShortcut("Ctrl+Shift+S", self)
+        apply_shortcut.activated.connect(self.applyBlueprintRequested.emit)
+        self.canvas_scene.graphChanged.connect(self.minimap.update)
+
+    def show_node_search(self):
+        self.search_overlay.refresh_candidates("")
+        self.search_overlay.show()
+        self.search_overlay.move(12, 12)
+        self.search_overlay.setFocus()
+        self.search_overlay.selectAll()
+
+    def focus_all(self):
+        bounds = self.canvas_scene.itemsBoundingRect()
+        if not bounds.isNull():
+            self.fitInView(bounds.adjusted(-60, -60, 60, 60), Qt.AspectRatioMode.KeepAspectRatio)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.search_overlay.move(12, 12)
+        self.minimap.move(
+            self.viewport().width() - self.minimap.width() - 12,
+            self.viewport().height() - self.minimap.height() - 12,
+        )
+
+    def build_context_menu(self, item=None, scene_position=None):
+        if item is not None:
+            parent_item = item if isinstance(item, NodeItem) else item.parentItem()
+            if isinstance(parent_item, NodeItem):
+                parent_item.setSelected(True)
+        menu = QMenu(self)
+        add_action = menu.addAction("Add Node")
+        add_action.triggered.connect(
+            lambda: self.canvas_scene.add_node(
+                scene_position if scene_position is not None
+                else self.mapToScene(self.viewport().rect().center())
+            )
+        )
+        delete_action = menu.addAction("Delete Selected")
+        delete_action.triggered.connect(self.canvas_scene.delete_selected)
+        menu.addSeparator()
+        group_action = menu.addAction("Group Selected")
+        group_action.triggered.connect(self.canvas_scene.group_selected)
+        frame_action = menu.addAction("Frame All Nodes")
+        frame_action.triggered.connect(self.focus_all)
+        apply_action = menu.addAction("Apply Blueprint to Code")
+        apply_action.setEnabled(self.document_session is not None)
+        apply_action.triggered.connect(self.applyBlueprintRequested.emit)
+        return menu
+
+    def contextMenuEvent(self, event):
+        item = self.itemAt(event.pos())
+        menu = self.build_context_menu(
+            item, self.mapToScene(event.pos())
+        )
+        menu.exec(event.globalPos())
 
     @staticmethod
     def _decode_project_item(mime_data):
@@ -309,20 +557,34 @@ class CanvasView(QGraphicsView):
     def _add_project_reference(self, payload, position):
         from pathlib import Path
         path = Path(payload["path"])
+        if self.document_session is not None:
+            kind = payload["kind"]
+            if kind == "function":
+                self.document_session.add_function_reference(
+                    path, payload["name"], position.x(), position.y()
+                )
+            else:
+                self.document_session.add_file_reference(path, position.x(), position.y())
+            self.canvas_scene.rebuild()
+            self.canvas_scene.graphChanged.emit()
+            self._show_status("Added importable project reference: " + path.name)
+            return
         kind = payload["kind"]
         if kind == "function":
             symbol = payload.get("name", "function")
-            node = Node.create(symbol + "  •  " + path.name, position.x(), position.y(), "any")
+            node = Node.create(symbol + "  •  " + path.name, position.x(), position.y(), "callable")
             args = payload.get("args", [])
-            node.inputs = [Pin("arg_" + str(i), name, PinDirection.INPUT, "any") for i, name in enumerate(args)]
+            node.inputs = [
+                Pin("arg_" + str(i), name, PinDirection.INPUT, "any")
+                for i, name in enumerate(args)
+            ]
             node.outputs = [Pin("return", "Return", PinDirection.OUTPUT, "any")]
         else:
-            label = path.name if kind != "class" else payload.get("name", path.stem)
-            node = Node.create(label, position.x(), position.y(), "any")
-            node.inputs = [Pin("context", "Context", PinDirection.INPUT, "any")]
-            node.outputs = [Pin("reference", "Reference", PinDirection.OUTPUT, "any")]
+            node = Node.create(path.name, position.x(), position.y(), "module")
+        node.metadata = {"kind": "unbound_reference", "source_path": str(path)}
         self.canvas_scene.commands.execute(lambda graph: graph.add_node(node))
         self.canvas_scene.rebuild()
+        self.canvas_scene.graphChanged.emit()
         self._show_status("Added " + kind + " reference: " + path.name)
 
     @staticmethod

@@ -72,7 +72,7 @@ class ProjectExplorer(QTreeWidget):
                     if isinstance(member,(ast.FunctionDef,ast.AsyncFunctionDef)):
                         args = [a.arg for a in (*member.args.posonlyargs,*member.args.args,*member.args.kwonlyargs)]
                         method = QTreeWidgetItem(["ƒ  "+member.name+"("+", ".join(args)+")"])
-                        method.setData(0,Qt.ItemDataRole.UserRole,{"kind":"function","path":str(path),"name":node.name+"."+member.name,"args":args})
+                        method.setData(0,Qt.ItemDataRole.UserRole,{"kind":"method","path":str(path),"name":node.name+"."+member.name,"args":args})
                         child.addChild(method)
 
     def _open_item(self,item,column):
@@ -80,13 +80,34 @@ class ProjectExplorer(QTreeWidget):
         if data.get("kind") in {"python_file","file"} and self.on_file_open:
             self.on_file_open(Path(data["path"]))
 
-    def startDrag(self, supported_actions):
-        item = self.currentItem()
-        data = item.data(0,Qt.ItemDataRole.UserRole) if item else None
-        if not isinstance(data,dict) or data.get("kind") not in {"python_file","file","function","class"}:
-            return
+    def symbol_names(self):
+        names = set()
+        stack = [self.topLevelItem(index) for index in range(self.topLevelItemCount())]
+        while stack:
+            item = stack.pop()
+            data = item.data(0, Qt.ItemDataRole.UserRole) or {}
+            if data.get("kind") in {"function", "class"}:
+                name = data.get("name")
+                if isinstance(name, str) and name.isidentifier():
+                    names.add(name)
+            stack.extend(item.child(index) for index in range(item.childCount()))
+        return sorted(names)
+
+    @staticmethod
+    def mime_data_for_item(item):
+        data = item.data(0, Qt.ItemDataRole.UserRole) if item else None
+        if not isinstance(data, dict) or data.get("kind") not in {
+            "python_file", "file", "function", "class"
+        }:
+            return None
         mime = QMimeData()
-        mime.setData(PROJECT_ITEM_MIME,json.dumps(data).encode("utf-8"))
+        mime.setData(PROJECT_ITEM_MIME, json.dumps(data).encode("utf-8"))
+        return mime
+
+    def startDrag(self, supported_actions):
+        mime = self.mime_data_for_item(self.currentItem())
+        if mime is None:
+            return
         drag = QDrag(self)
         drag.setMimeData(mime)
         drag.exec(Qt.DropAction.CopyAction)
