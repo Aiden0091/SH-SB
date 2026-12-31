@@ -287,6 +287,7 @@ class Graph:
             raise GraphValidationError("Unsupported graph document or schema version")
 
         graph = cls()
+        expected_group_ids: dict[str, str | None] = {}
 
         for raw in data.get("nodes", []):
 
@@ -301,9 +302,11 @@ class Graph:
                     for pin in raw.get(key, [])
                 ]
 
+            node_id = str(raw["id"])
+            expected_group_ids[node_id] = raw.get("group_id")
             graph.add_node(
                 Node(
-                    id=str(raw["id"]),
+                    id=node_id,
                     name=str(raw["name"]),
                     x=float(raw.get("x", 0)),
                     y=float(raw.get("y", 0)),
@@ -331,6 +334,12 @@ class Graph:
                     node_ids=[str(node_id) for node_id in raw["node_ids"]],
                 )
             )
+
+        for node_id, expected_group_id in expected_group_ids.items():
+            if graph.nodes[node_id].group_id != expected_group_id:
+                raise GraphValidationError(
+                    f"Node {node_id} has an inconsistent serialized group reference"
+                )
 
         validation_errors = graph.validate()
         if validation_errors:

@@ -171,3 +171,45 @@ def test_canvas_middle_mouse_pan_changes_viewport_scroll(qapp):
         or view.verticalScrollBar().value() != vertical_before
     )
     view.close()
+
+
+def test_connection_path_tracks_node_while_it_moves(qapp):
+    scene = CanvasScene()
+    source = scene.add_node(QPointF(0, 0))
+    target = scene.add_node(QPointF(320, 0))
+    scene.connect_pins((source.id, "out"), (target.id, "in"))
+
+    edge = next(iter(scene.graph.connections.values()))
+    connection_item = scene.connection_items[edge.id]
+    target_item = scene.node_items[target.id]
+    old_end = connection_item.path().currentPosition()
+
+    target_item.setPos(520, 120)
+    new_end = connection_item.path().currentPosition()
+
+    assert new_end != old_end
+    assert new_end == target_item.pin_position("in")
+
+
+def test_canvas_rubber_band_selects_multiple_nodes(qapp):
+    scene = CanvasScene()
+    first = scene.add_node(QPointF(120, 120))
+    second = scene.add_node(QPointF(360, 120))
+    view = CanvasView(scene)
+    view.resize(900, 650)
+    view.show()
+    qapp.processEvents()
+
+    selection_start = view.mapFromScene(QPointF(70, 70))
+    selection_end = view.mapFromScene(QPointF(590, 230))
+    QTest.mousePress(view.viewport(), Qt.MouseButton.LeftButton, pos=selection_start)
+    QTest.mouseMove(view.viewport(), selection_end, delay=100)
+    QTest.mouseRelease(view.viewport(), Qt.MouseButton.LeftButton, pos=selection_end)
+    qapp.processEvents()
+
+    selected_ids = {
+        item.node_id for item in scene.selectedItems()
+        if hasattr(item, "node_id")
+    }
+    assert {first.id, second.id}.issubset(selected_ids)
+    view.close()

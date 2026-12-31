@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 from shsb.core.graph import GraphStore
-from shsb.desktop.canvas import CanvasScene, CanvasView
+from shsb.desktop.canvas import CanvasScene, CanvasView, NodePalette
 from shsb.desktop.theme import ThemeManager
 
 
@@ -54,10 +54,21 @@ class MainWindow(QMainWindow):
         self.resize(1400, 900)
         self.workspace = WorkspaceArea(self)
         self.setCentralWidget(self.workspace)
+
+        self.sidebar = QListWidget()
+        self.sidebar.addItems(["Workspaces", "Canvas", "Graph"])
         self.sidebar_dock = self._dock(
-            "Project", QListWidget(), Qt.DockWidgetArea.LeftDockWidgetArea
+            "Project", self.sidebar, Qt.DockWidgetArea.LeftDockWidgetArea
         )
-        self.sidebar_dock.widget().addItems(["Workspaces", "Canvas", "Graph"])
+
+        self.node_palette = NodePalette()
+        self.node_palette_dock = self._dock(
+            "Node Palette", self.node_palette, Qt.DockWidgetArea.LeftDockWidgetArea
+        )
+        self.splitDockWidget(
+            self.sidebar_dock, self.node_palette_dock, Qt.Orientation.Vertical
+        )
+
         self.properties = QLabel("Select a node to inspect its properties.")
         self.properties_dock = self._dock(
             "Properties", self.properties, Qt.DockWidgetArea.RightDockWidgetArea
@@ -74,7 +85,7 @@ class MainWindow(QMainWindow):
 
     def _dock(self, title: str, widget: QWidget, area: Qt.DockWidgetArea) -> QDockWidget:
         dock = QDockWidget(title, self)
-        dock.setObjectName(f"dock_{title.lower()}")
+        dock.setObjectName(f"dock_{title.lower().replace(' ', '_')}")
         dock.setWidget(widget)
         dock.setFeatures(
             QDockWidget.DockWidgetFeature.DockWidgetMovable
@@ -118,16 +129,10 @@ class MainWindow(QMainWindow):
             )
         language_menu = view_menu.addMenu("Language")
         self._action(
-            language_menu,
-            "English",
-            "",
-            lambda checked=False: self.set_language("en"),
+            language_menu, "English", "", lambda checked=False: self.set_language("en")
         )
         self._action(
-            language_menu,
-            "فارسی",
-            "",
-            lambda checked=False: self.set_language("fa"),
+            language_menu, "فارسی", "", lambda checked=False: self.set_language("fa")
         )
 
     def _action(self, menu, text: str, shortcut: str, callback) -> None:
@@ -147,7 +152,9 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage("Select at least two nodes.", 2500)
 
     def save_graph(self) -> None:
-        path, _ = QFileDialog.getSaveFileName(self, "Save Graph", "", "SH-SB Graph (*.json)")
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Save Graph", "", "SH-SB Graph (*.json)"
+        )
         if path:
             try:
                 GraphStore.save(self.workspace.current_canvas().canvas_scene.graph, Path(path))
@@ -156,7 +163,9 @@ class MainWindow(QMainWindow):
                 QMessageBox.critical(self, "Save failed", str(error))
 
     def open_graph(self) -> None:
-        path, _ = QFileDialog.getOpenFileName(self, "Open Graph", "", "SH-SB Graph (*.json)")
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Open Graph", "", "SH-SB Graph (*.json)"
+        )
         if path:
             try:
                 graph = GraphStore.load(Path(path))

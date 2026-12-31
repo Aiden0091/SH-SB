@@ -96,14 +96,35 @@ def test_graph_store_round_trip(tmp_path):
     assert GraphStore.load(path).to_dict() == graph.to_dict()
 
 
-def test_command_stack_does_not_record_failed_mutation():
+def test_command_stack_rolls_back_partially_failed_mutation():
     graph = Graph()
-    node = Node.create()
-    graph.add_node(node)
+    first = Node.create("First")
+    second = Node.create("Second")
+    graph.add_node(first)
     history = CommandStack(graph)
 
-    with pytest.raises(GraphValidationError, match="Duplicate node id"):
-        history.execute(lambda current: current.add_node(node))
+    def fail_after_partial_mutation(current):
+        current.add_node(second)
+        raise RuntimeError("simulated mutation failure")
 
+    with pytest.raises(RuntimeError, match="simulated mutation failure"):
+        history.execute(fail_after_partial_mutation)
+
+    assert set(graph.nodes) == {first.id}
     assert not history.undo()
-    assert list(graph.nodes) == [node.id]
+
+
+def test_graph_rejects_duplicate_pin_ids_and_orphan_group_references():
+    graph = Graph()
+    invalid_node = Node.create("Invalid")
+    invalid_node.outputs[0].id = invalid_node.inputs[0].id
+    with pytest.raises(GraphValidationError, match="duplicate pin ids"):
+        graph.add_node(invalid_node)
+
+    valid_node = Node.create("Orphan")
+    payload = Graph()
+    payload.add_node(valid_node)
+    data = payload.to_dict()
+    data["nodes"][0]["group_id"] = "missing-group"
+    with pytest.raises(GraphValidationError, match="group reference"):
+        Graph.from_dict(data)

@@ -67,3 +67,12 @@ Do not commit secrets, local environments or generated build artifacts.
 ## License
 
 MIT. See LICENSE.
+
+## Phase 3 verification
+
+See [the Persian Phase 3 testing guide](Docs/PHASE_3_TESTING_FA.md) for terminal commands and
+the manual desktop walkthrough. Run the 30-node / 50-connection graph and Qt-rendering smoke test with:
+
+```bash
+uv run python scripts/phase3_smoke.py
+```

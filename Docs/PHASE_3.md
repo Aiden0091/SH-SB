@@ -1,26 +1,52 @@
 # Phase 3 — Unified Canvas & Graph Engine
 
-This phase introduces a shared visual canvas and an initial typed graph domain.
+## Scope and deliverables
 
-## Implemented scope
+This phase provides the first usable node editor and a shared graph model. The implementation includes:
 
-- Framework-independent node, pin, connection and group data model.
-- Input/output direction and basic concrete-type validation.
-- Duplicate, invalid-endpoint and self-connection rejection.
-- Qt Graphics View canvas with node rendering, selection and multi-selection.
-- Node creation, pin-to-pin connection, node movement, grouping and deletion.
-- Mouse-wheel zoom and middle-button pan.
-- Snapshot-based undo/redo for graph editing.
-- Versioned JSON graph serialization with atomic file replacement.
-- Desktop menus for graph creation, opening and saving.
+- Framework-independent node, pin, connection and group entities.
+- Stable unique identifiers and pin direction/type validation.
+- Qt Graphics View rendering for nodes, pins and curved connections.
+- A node palette supporting drag-and-drop creation on the canvas.
+- Node movement, single/multi-selection, grouping and deletion.
+- Mouse-wheel zoom and middle-button panning.
+- Command-based undo/redo with rollback of failed mutations.
+- Versioned JSON graph serialization and atomic file replacement.
+- Desktop actions for adding, opening and saving graph documents.
 
-## Acceptance test
+## Graph invariants
 
-The automated graph round-trip test creates 30 nodes and 50 connections, serializes the
-document, restores it, and checks that the restored graph has the same data.
+The graph rejects duplicate or empty node/pin identifiers, invalid pin directions, unknown endpoints,
+self-connections, duplicate connections, incompatible concrete pin types and inconsistent group membership.
+The domain package does not import Qt.
 
-## Known boundaries
+The current schema version is 1. Unknown schema versions are rejected; forward/backward schema migration
+is not part of this phase.
 
-This is the initial canvas foundation. It does not include graph execution, Python code
-generation, advanced node templates, plugin loading, collaboration, or schema migration
-beyond the first document schema. Those remain later-phase work.
+## Acceptance verification
+
+The automated suite verifies:
+
+- A 30-node / 50-connection round-trip through the graph serializer and file store.
+- Qt scene construction that renders all 30 nodes and 50 connections.
+- Actual Qt mouse events for pin linking, node dragging, panning and keyboard undo.
+- Drag-and-drop node creation from the Node Palette.
+- Undo/redo for add, connect, move, group and delete operations.
+- Rejection of invalid connections and malformed node palette payloads.
+- Rollback of graph state when a command fails after a partial mutation.
+
+Run the reproducible smoke benchmark with:
+
+```bash
+uv run python scripts/phase3_smoke.py
+```
+
+## User test guide
+
+See [Phase 3 terminal and manual test guide (Persian)](PHASE_3_TESTING_FA.md).
+
+## Explicit non-goals
+
+Python code generation and graph execution belong to Phase 4. The visual UI designer and its
+component properties inspector belong to Phase 5. Plugin SDK/runtime and registry management
+belong to Phases 6 and 7. Project Explorer and general desktop localization are Phase 2 concerns.
