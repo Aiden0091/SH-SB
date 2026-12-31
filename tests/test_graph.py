@@ -1,3 +1,5 @@
+import pytest
+
 from shsb.core.graph import Connection, Graph, GraphStore, GraphValidationError, Node
 
 
@@ -28,12 +30,8 @@ def test_graph_rejects_bad_pin_types():
     target = Node.create(data_type="text")
     graph.add_node(source)
     graph.add_node(target)
-    try:
+    with pytest.raises(GraphValidationError, match="Incompatible pin types"):
         graph.add_connection(Connection.create((source.id, "out"), (target.id, "in")))
-    except GraphValidationError:
-        pass
-    else:
-        raise AssertionError("Invalid pin type connection was accepted")
 
 
 def test_graph_store_round_trip(tmp_path):
