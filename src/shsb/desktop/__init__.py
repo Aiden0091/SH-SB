@@ -1,3 +1,5 @@
-# src/shsb/desktop/__init__.py
-# Expose MainWindow in package root for import
-from .main_window import MainWindow
+"""Qt desktop presentation layer."""
+
+from shsb.desktop.main_window import MainWindow
+
+__all__ = ["MainWindow"]

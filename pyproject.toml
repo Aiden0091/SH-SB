@@ -1,28 +1,34 @@
-[project]
-name = "sh-sb"
-version = "0.1.0"
-description = "SH-SB – extensible desktop development environment"
-authors = ["Aiden0091 <amirchatbot@gmail.com>"]
-requires-python = ">=3.12"
-license = "MIT"
-
 [build-system]
-requires = ["setuptools>=64", "wheel", "uv"]
+requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
-[project.dependencies]
-PySide6 = "^6.5"
+[project]
+name = "sh-sb"
+version = "0.2.0"
+description = "A modular, extensible desktop development environment."
+readme = "README.md"
+requires-python = ">=3.12"
+license = { file = "LICENSE" }
+authors = [{ name = "SH-SB Contributors" }]
+dependencies = ["PySide6>=6.7,<7"]
 
-[project.optional-dependencies]
-uv = ["uv==0.4.0"]
+[dependency-groups]
+dev = ["pytest>=8.3", "ruff>=0.9"]
 
-[project.optional-dependencies.development]
-pytest = "^8.0"
-ruff = "^0.6"
+[project.scripts]
+shsb = "shsb.app.main:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
-include = ["shsb.*"]
+include = ["shsb*"]
 
 [tool.ruff]
-line-length = 120
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
