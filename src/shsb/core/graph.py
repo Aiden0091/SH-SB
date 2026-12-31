@@ -289,6 +289,7 @@ class Graph:
         graph = cls()
 
         for raw in data.get("nodes", []):
+
             def deserialize_pins(key: str, direction: PinDirection) -> list[Pin]:
                 return [
                     Pin(

@@ -125,10 +125,7 @@ class CanvasScene(QGraphicsScene):
         """Create a validated edge, accepting either click order."""
         first_pin = self.graph.nodes[first[0]].pin(first[1])
         second_pin = self.graph.nodes[second[0]].pin(second[1])
-        if (
-            first_pin.direction.value == "input"
-            and second_pin.direction.value == "output"
-        ):
+        if first_pin.direction.value == "input" and second_pin.direction.value == "output":
             first, second = second, first
 
         edge = Connection.create(first, second)
@@ -151,11 +148,7 @@ class CanvasScene(QGraphicsScene):
         return changed
 
     def delete_selected(self) -> int:
-        node_ids = [
-            item.node_id
-            for item in self.selectedItems()
-            if isinstance(item, NodeItem)
-        ]
+        node_ids = [item.node_id for item in self.selectedItems() if isinstance(item, NodeItem)]
         if not node_ids:
             return 0
 
@@ -168,11 +161,7 @@ class CanvasScene(QGraphicsScene):
         return len(node_ids)
 
     def group_selected(self) -> bool:
-        node_ids = [
-            item.node_id
-            for item in self.selectedItems()
-            if isinstance(item, NodeItem)
-        ]
+        node_ids = [item.node_id for item in self.selectedItems() if isinstance(item, NodeItem)]
         if len(node_ids) < 2:
             return False
 
@@ -263,12 +252,8 @@ class CanvasView(QGraphicsView):
             point = event.position().toPoint()
             delta = point - self._pan
             self._pan = point
-            self.horizontalScrollBar().setValue(
-                self.horizontalScrollBar().value() - delta.x()
-            )
-            self.verticalScrollBar().setValue(
-                self.verticalScrollBar().value() - delta.y()
-            )
+            self.horizontalScrollBar().setValue(self.horizontalScrollBar().value() - delta.x())
+            self.verticalScrollBar().setValue(self.verticalScrollBar().value() - delta.y())
             event.accept()
             return
         super().mouseMoveEvent(event)

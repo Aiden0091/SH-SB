@@ -46,9 +46,7 @@ def test_graph_rejects_incompatible_pin_types():
     graph.add_node(target)
 
     with pytest.raises(GraphValidationError, match="Incompatible pin types"):
-        graph.add_connection(
-            Connection.create((source.id, "out"), (target.id, "in"))
-        )
+        graph.add_connection(Connection.create((source.id, "out"), (target.id, "in")))
 
 
 def test_graph_rejects_self_connections_and_duplicate_edges():
@@ -59,17 +57,11 @@ def test_graph_rejects_self_connections_and_duplicate_edges():
     graph.add_node(target)
 
     with pytest.raises(GraphValidationError, match="Self-connections"):
-        graph.add_connection(
-            Connection.create((source.id, "out"), (source.id, "in"))
-        )
+        graph.add_connection(Connection.create((source.id, "out"), (source.id, "in")))
 
-    graph.add_connection(
-        Connection.create((source.id, "out"), (target.id, "in"))
-    )
+    graph.add_connection(Connection.create((source.id, "out"), (target.id, "in")))
     with pytest.raises(GraphValidationError, match="Duplicate connection"):
-        graph.add_connection(
-            Connection.create((source.id, "out"), (target.id, "in"))
-        )
+        graph.add_connection(Connection.create((source.id, "out"), (target.id, "in")))
 
 
 def test_group_membership_survives_serialization_and_removal():
@@ -97,9 +89,7 @@ def test_graph_store_round_trip(tmp_path):
     source, target = Node.create("Source"), Node.create("Target")
     graph.add_node(source)
     graph.add_node(target)
-    graph.add_connection(
-        Connection.create((source.id, "out"), (target.id, "in"))
-    )
+    graph.add_connection(Connection.create((source.id, "out"), (target.id, "in")))
 
     path = tmp_path / "graph.json"
     GraphStore.save(graph, path)
