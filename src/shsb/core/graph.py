@@ -103,9 +103,27 @@ class Graph:
     groups: dict[str, NodeGroup] = field(default_factory=dict)
 
     def add_node(self, node: Node) -> None:
+        if not node.id.strip():
+            raise GraphValidationError("Node id cannot be empty")
         if node.id in self.nodes:
             raise GraphValidationError(f"Duplicate node id: {node.id}")
+        self._validate_node_pins(node)
         self.nodes[node.id] = node
+
+    @staticmethod
+    def _validate_node_pins(node: Node) -> None:
+        pins = [*node.inputs, *node.outputs]
+        pin_ids = [pin.id for pin in pins]
+        if any(not pin_id.strip() for pin_id in pin_ids):
+            raise GraphValidationError(f"Node {node.id} has an empty pin id")
+        if len(pin_ids) != len(set(pin_ids)):
+            raise GraphValidationError(f"Node {node.id} has duplicate pin ids")
+        if any(not pin.name.strip() or not pin.data_type.strip() for pin in pins):
+            raise GraphValidationError(f"Node {node.id} has an invalid pin definition")
+        if any(pin.direction is not PinDirection.INPUT for pin in node.inputs):
+            raise GraphValidationError(f"Node {node.id} has an invalid input pin direction")
+        if any(pin.direction is not PinDirection.OUTPUT for pin in node.outputs):
+            raise GraphValidationError(f"Node {node.id} has an invalid output pin direction")
 
     def remove_node(self, node_id: str) -> tuple[Node, list[Connection]]:
         if node_id not in self.nodes:
@@ -199,6 +217,12 @@ class Graph:
 
     def validate(self) -> list[str]:
         errors: list[str] = []
+
+        for node in self.nodes.values():
+            try:
+                self._validate_node_pins(node)
+            except GraphValidationError as error:
+                errors.append(str(error))
 
         for edge in self.connections.values():
             try:
@@ -360,7 +384,15 @@ class CommandStack:
 
     def execute(self, operation: Callable[[Graph], None]) -> None:
         before = self.graph.to_dict()
-        operation(self.graph)
+        try:
+            operation(self.graph)
+        except Exception:
+            self._restore(before)
+            raise
+
+        if self.graph.to_dict() == before:
+            return
+
         self._undo.append(before)
         self._undo = self._undo[-self.limit :]
         self._redo.clear()
