@@ -1,4 +1,5 @@
 import pytest
+from PySide6 import QtCore
 from PySide6.QtCore import QPointF, Qt
 from PySide6.QtTest import QTest
 
@@ -116,3 +117,57 @@ def test_canvas_view_zoom_transform(qapp):
     original_scale = view.transform().m11()
     view.scale(1.15, 1.15)
     assert view.transform().m11() > original_scale
+
+
+def test_canvas_mouse_drag_updates_node_and_supports_undo(qapp):
+    scene = CanvasScene()
+    node = scene.add_node(QPointF(100, 100))
+    view = CanvasView(scene)
+    view.resize(900, 650)
+    view.show()
+    qapp.processEvents()
+
+    initial = scene.graph.nodes[node.id]
+    initial_position = QPointF(initial.x, initial.y)
+    drag_start = view.mapFromScene(scene.node_items[node.id].mapToScene(QPointF(90, 28)))
+    drag_end = drag_start + QtCore.QPoint(110, 75)
+
+    QTest.mousePress(view.viewport(), Qt.MouseButton.LeftButton, pos=drag_start)
+    QTest.mouseMove(view.viewport(), drag_end, delay=100)
+    QTest.mouseRelease(view.viewport(), Qt.MouseButton.LeftButton, pos=drag_end)
+    qapp.processEvents()
+
+    moved = scene.graph.nodes[node.id]
+    assert QPointF(moved.x, moved.y) != initial_position
+    moved_position = QPointF(moved.x, moved.y)
+    assert scene.undo()
+    restored = scene.graph.nodes[node.id]
+    assert QPointF(restored.x, restored.y) == initial_position
+    assert scene.redo()
+    redone = scene.graph.nodes[node.id]
+    assert QPointF(redone.x, redone.y) == moved_position
+    view.close()
+
+
+def test_canvas_middle_mouse_pan_changes_viewport_scroll(qapp):
+    scene = CanvasScene()
+    view = CanvasView(scene)
+    view.resize(900, 650)
+    view.show()
+    qapp.processEvents()
+
+    horizontal_before = view.horizontalScrollBar().value()
+    vertical_before = view.verticalScrollBar().value()
+    start = view.viewport().rect().center()
+    finish = start + QtCore.QPoint(70, 55)
+
+    QTest.mousePress(view.viewport(), Qt.MouseButton.MiddleButton, pos=start)
+    QTest.mouseMove(view.viewport(), finish, delay=100)
+    QTest.mouseRelease(view.viewport(), Qt.MouseButton.MiddleButton, pos=finish)
+    qapp.processEvents()
+
+    assert (
+        view.horizontalScrollBar().value() != horizontal_before
+        or view.verticalScrollBar().value() != vertical_before
+    )
+    view.close()

@@ -30,7 +30,7 @@ data science and machine-learning workflows.
 ## Install and run
 
 ```bash
-uv sync --group dev
+uv sync --group dev --locked
 uv run shsb
 ```
 
