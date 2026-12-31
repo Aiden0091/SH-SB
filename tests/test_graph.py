@@ -13,8 +13,9 @@ def test_graph_round_trip_30_nodes_50_connections():
         for source in range(target):
             if count >= 50:
                 break
-            graph.add_connection(Connection.create((nodes[source].id, "out"),
-                                                   (nodes[target].id, "in")))
+            graph.add_connection(
+                Connection.create((nodes[source].id, "out"), (nodes[target].id, "in"))
+            )
             count += 1
         if count >= 50:
             break

@@ -39,11 +39,15 @@ class Node:
     group_id: str | None = None
 
     @classmethod
-    def create(cls, name: str = "Node", x: float = 0, y: float = 0,
-               data_type: str = "any") -> Node:
-        return cls(uuid4().hex, name, x, y,
-                   [Pin("in", "Input", PinDirection.INPUT, data_type)],
-                   [Pin("out", "Output", PinDirection.OUTPUT, data_type)])
+    def create(cls, name: str = "Node", x: float = 0, y: float = 0, data_type: str = "any") -> Node:
+        return cls(
+            uuid4().hex,
+            name,
+            x,
+            y,
+            [Pin("in", "Input", PinDirection.INPUT, data_type)],
+            [Pin("out", "Output", PinDirection.OUTPUT, data_type)],
+        )
 
     def pin(self, pin_id: str) -> Pin:
         for pin in self.inputs + self.outputs:
@@ -88,8 +92,11 @@ class Graph:
         if node_id not in self.nodes:
             raise GraphValidationError(f"Unknown node: {node_id}")
         node = self.nodes.pop(node_id)
-        removed = [edge for edge in self.connections.values()
-                   if edge.source_node_id == node_id or edge.target_node_id == node_id]
+        removed = [
+            edge
+            for edge in self.connections.values()
+            if edge.source_node_id == node_id or edge.target_node_id == node_id
+        ]
         for edge in removed:
             self.connections.pop(edge.id)
         for group in self.groups.values():
@@ -140,9 +147,16 @@ class Graph:
             try:
                 source, target = self.nodes[edge.source_node_id], self.nodes[edge.target_node_id]
                 out_pin, in_pin = source.pin(edge.source_pin_id), target.pin(edge.target_pin_id)
-                if out_pin.direction is not PinDirection.OUTPUT or in_pin.direction is not PinDirection.INPUT:
+                if (
+                    out_pin.direction is not PinDirection.OUTPUT
+                    or in_pin.direction is not PinDirection.INPUT
+                ):
                     errors.append(f"Invalid direction in connection {edge.id}")
-                if out_pin.data_type != "any" and in_pin.data_type != "any" and out_pin.data_type != in_pin.data_type:
+                if (
+                    out_pin.data_type != "any"
+                    and in_pin.data_type != "any"
+                    and out_pin.data_type != in_pin.data_type
+                ):
                     errors.append(f"Incompatible types in connection {edge.id}")
             except (KeyError, GraphValidationError):
                 errors.append(f"Invalid endpoint in connection {edge.id}")
@@ -150,20 +164,41 @@ class Graph:
 
     def to_dict(self) -> dict:
         def pin_dict(pin: Pin) -> dict:
-            return {"id": pin.id, "name": pin.name, "direction": pin.direction.value,
-                    "data_type": pin.data_type}
+            return {
+                "id": pin.id,
+                "name": pin.name,
+                "direction": pin.direction.value,
+                "data_type": pin.data_type,
+            }
+
         return {
             "schema_version": self.schema_version,
-            "nodes": [{"id": n.id, "name": n.name, "x": n.x, "y": n.y,
-                       "group_id": n.group_id, "inputs": [pin_dict(p) for p in n.inputs],
-                       "outputs": [pin_dict(p) for p in n.outputs]}
-                      for n in sorted(self.nodes.values(), key=lambda item: item.id)],
-            "connections": [{"id": e.id, "source_node_id": e.source_node_id,
-                             "source_pin_id": e.source_pin_id, "target_node_id": e.target_node_id,
-                             "target_pin_id": e.target_pin_id}
-                            for e in sorted(self.connections.values(), key=lambda item: item.id)],
-            "groups": [{"id": g.id, "name": g.name, "node_ids": sorted(g.node_ids)}
-                       for g in sorted(self.groups.values(), key=lambda item: item.id)],
+            "nodes": [
+                {
+                    "id": n.id,
+                    "name": n.name,
+                    "x": n.x,
+                    "y": n.y,
+                    "group_id": n.group_id,
+                    "inputs": [pin_dict(p) for p in n.inputs],
+                    "outputs": [pin_dict(p) for p in n.outputs],
+                }
+                for n in sorted(self.nodes.values(), key=lambda item: item.id)
+            ],
+            "connections": [
+                {
+                    "id": e.id,
+                    "source_node_id": e.source_node_id,
+                    "source_pin_id": e.source_pin_id,
+                    "target_node_id": e.target_node_id,
+                    "target_pin_id": e.target_pin_id,
+                }
+                for e in sorted(self.connections.values(), key=lambda item: item.id)
+            ],
+            "groups": [
+                {"id": g.id, "name": g.name, "node_ids": sorted(g.node_ids)}
+                for g in sorted(self.groups.values(), key=lambda item: item.id)
+            ],
         }
 
     @classmethod
@@ -172,19 +207,38 @@ class Graph:
             raise GraphValidationError("Unsupported graph schema version")
         graph = cls()
         for raw in data.get("nodes", []):
+
             def pins(key: str, direction: PinDirection) -> list[Pin]:
-                return [Pin(str(p["id"]), str(p["name"]), direction, str(p.get("data_type", "any")))
-                        for p in raw.get(key, [])]
-            graph.add_node(Node(str(raw["id"]), str(raw["name"]), float(raw.get("x", 0)),
-                                float(raw.get("y", 0)), pins("inputs", PinDirection.INPUT),
-                                pins("outputs", PinDirection.OUTPUT), raw.get("group_id")))
+                return [
+                    Pin(str(p["id"]), str(p["name"]), direction, str(p.get("data_type", "any")))
+                    for p in raw.get(key, [])
+                ]
+
+            graph.add_node(
+                Node(
+                    str(raw["id"]),
+                    str(raw["name"]),
+                    float(raw.get("x", 0)),
+                    float(raw.get("y", 0)),
+                    pins("inputs", PinDirection.INPUT),
+                    pins("outputs", PinDirection.OUTPUT),
+                    raw.get("group_id"),
+                )
+            )
         for raw in data.get("connections", []):
-            graph.add_connection(Connection(str(raw["id"]), str(raw["source_node_id"]),
-                                            str(raw["source_pin_id"]), str(raw["target_node_id"]),
-                                            str(raw["target_pin_id"])))
+            graph.add_connection(
+                Connection(
+                    str(raw["id"]),
+                    str(raw["source_node_id"]),
+                    str(raw["source_pin_id"]),
+                    str(raw["target_node_id"]),
+                    str(raw["target_pin_id"]),
+                )
+            )
         for raw in data.get("groups", []):
-            graph.add_group(NodeGroup(str(raw["id"]), str(raw["name"]),
-                                      [str(item) for item in raw["node_ids"]]))
+            graph.add_group(
+                NodeGroup(str(raw["id"]), str(raw["name"]), [str(item) for item in raw["node_ids"]])
+            )
         if graph.validate():
             raise GraphValidationError("; ".join(graph.validate()))
         return graph
@@ -200,7 +254,7 @@ class CommandStack:
 
     def execute(self, operation) -> None:
         self._undo.append(self.graph.to_dict())
-        self._undo = self._undo[-self.limit:]
+        self._undo = self._undo[-self.limit :]
         operation(self.graph)
         self._redo.clear()
 
@@ -232,8 +286,9 @@ class GraphStore:
         target.parent.mkdir(parents=True, exist_ok=True)
         temporary: Path | None = None
         try:
-            with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=target.parent,
-                                             delete=False, suffix=".tmp") as stream:
+            with tempfile.NamedTemporaryFile(
+                "w", encoding="utf-8", dir=target.parent, delete=False, suffix=".tmp"
+            ) as stream:
                 temporary = Path(stream.name)
                 json.dump(graph.to_dict(), stream, ensure_ascii=False, indent=2)
                 stream.flush()

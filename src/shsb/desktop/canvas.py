@@ -3,8 +3,12 @@
 from PySide6.QtCore import QPoint, QPointF, Qt
 from PySide6.QtGui import QBrush, QColor, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
-    QGraphicsEllipseItem, QGraphicsPathItem, QGraphicsRectItem, QGraphicsScene,
-    QGraphicsTextItem, QGraphicsView,
+    QGraphicsEllipseItem,
+    QGraphicsPathItem,
+    QGraphicsRectItem,
+    QGraphicsScene,
+    QGraphicsTextItem,
+    QGraphicsView,
 )
 
 from shsb.core.graph import Connection, Graph, GraphValidationError, Node, NodeGroup
@@ -223,10 +227,14 @@ class CanvasView(QGraphicsView):
         if event.key() == Qt.Key.Key_Delete:
             self.canvas_scene.delete_selected()
             event.accept()
-        elif event.key() == Qt.Key.Key_Z and event.modifiers() & Qt.KeyboardModifier.ControlModifier:
+        elif (
+            event.key() == Qt.Key.Key_Z and event.modifiers() & Qt.KeyboardModifier.ControlModifier
+        ):
             self.canvas_scene.undo()
             event.accept()
-        elif event.key() == Qt.Key.Key_Y and event.modifiers() & Qt.KeyboardModifier.ControlModifier:
+        elif (
+            event.key() == Qt.Key.Key_Y and event.modifiers() & Qt.KeyboardModifier.ControlModifier
+        ):
             self.canvas_scene.redo()
             event.accept()
         else:

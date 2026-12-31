@@ -7,8 +7,15 @@ from pathlib import Path
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import (
-    QDockWidget, QFileDialog, QLabel, QListWidget, QMainWindow, QMessageBox,
-    QPlainTextEdit, QTabWidget, QWidget,
+    QDockWidget,
+    QFileDialog,
+    QLabel,
+    QListWidget,
+    QMainWindow,
+    QMessageBox,
+    QPlainTextEdit,
+    QTabWidget,
+    QWidget,
 )
 
 from shsb.core.graph import Graph, GraphStore
@@ -88,11 +95,15 @@ class MainWindow(QMainWindow):
         self._action(graph_menu, "Add Node", "Ctrl+Shift+N", self.add_node)
         self._action(graph_menu, "Group Selected", "Ctrl+G", self.group_selected)
         self._action(
-            graph_menu, "Undo", "Ctrl+Z",
+            graph_menu,
+            "Undo",
+            "Ctrl+Z",
             lambda checked=False: self.workspace.current_canvas().canvas_scene.undo(),
         )
         self._action(
-            graph_menu, "Redo", "Ctrl+Y",
+            graph_menu,
+            "Redo",
+            "Ctrl+Y",
             lambda checked=False: self.workspace.current_canvas().canvas_scene.redo(),
         )
 
@@ -100,16 +111,22 @@ class MainWindow(QMainWindow):
         theme_menu = view_menu.addMenu("Theme")
         for name in ("dark", "light"):
             self._action(
-                theme_menu, name.title(), "",
+                theme_menu,
+                name.title(),
+                "",
                 lambda checked=False, selected=name: self.set_theme(selected),
             )
         language_menu = view_menu.addMenu("Language")
         self._action(
-            language_menu, "English", "",
+            language_menu,
+            "English",
+            "",
             lambda checked=False: self.set_language("en"),
         )
         self._action(
-            language_menu, "فارسی", "",
+            language_menu,
+            "فارسی",
+            "",
             lambda checked=False: self.set_language("fa"),
         )
 
@@ -130,9 +147,7 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage("Select at least two nodes.", 2500)
 
     def save_graph(self) -> None:
-        path, _ = QFileDialog.getSaveFileName(
-            self, "Save Graph", "", "SH-SB Graph (*.json)"
-        )
+        path, _ = QFileDialog.getSaveFileName(self, "Save Graph", "", "SH-SB Graph (*.json)")
         if path:
             try:
                 GraphStore.save(self.workspace.current_canvas().canvas_scene.graph, Path(path))
@@ -141,9 +156,7 @@ class MainWindow(QMainWindow):
                 QMessageBox.critical(self, "Save failed", str(error))
 
     def open_graph(self) -> None:
-        path, _ = QFileDialog.getOpenFileName(
-            self, "Open Graph", "", "SH-SB Graph (*.json)"
-        )
+        path, _ = QFileDialog.getOpenFileName(self, "Open Graph", "", "SH-SB Graph (*.json)")
         if path:
             try:
                 graph = GraphStore.load(Path(path))
