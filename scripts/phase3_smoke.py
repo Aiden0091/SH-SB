@@ -82,9 +82,7 @@ def main() -> int:
 
     threshold = float(os.getenv("SHSB_PHASE3_MAX_SCENE_SECONDS", "5.0"))
     if render_seconds > threshold:
-        raise AssertionError(
-            f"Canvas scene took {render_seconds:.3f}s; limit is {threshold:.3f}s"
-        )
+        raise AssertionError(f"Canvas scene took {render_seconds:.3f}s; limit is {threshold:.3f}s")
 
     print("Phase 3 smoke test: PASS")
     print(f"Graph model: {len(loaded.nodes)} nodes / {len(loaded.connections)} connections")
