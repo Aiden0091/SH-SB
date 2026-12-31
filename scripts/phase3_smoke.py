@@ -68,9 +68,7 @@ def main() -> int:
     if len(scene.node_items) != 30:
         raise AssertionError(f"Expected 30 rendered nodes, got {len(scene.node_items)}")
     if len(scene.connection_items) != 50:
-        raise AssertionError(
-            f"Expected 50 rendered connections, got {len(scene.connection_items)}"
-        )
+        raise AssertionError(f"Expected 50 rendered connections, got {len(scene.connection_items)}")
     if scene.graph.validate():
         raise AssertionError(f"Loaded graph is invalid: {scene.graph.validate()}")
 

@@ -207,9 +207,6 @@ def test_canvas_rubber_band_selects_multiple_nodes(qapp):
     QTest.mouseRelease(view.viewport(), Qt.MouseButton.LeftButton, pos=selection_end)
     qapp.processEvents()
 
-    selected_ids = {
-        item.node_id for item in scene.selectedItems()
-        if hasattr(item, "node_id")
-    }
+    selected_ids = {item.node_id for item in scene.selectedItems() if hasattr(item, "node_id")}
     assert {first.id, second.id}.issubset(selected_ids)
     view.close()

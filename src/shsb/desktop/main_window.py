@@ -65,9 +65,7 @@ class MainWindow(QMainWindow):
         self.node_palette_dock = self._dock(
             "Node Palette", self.node_palette, Qt.DockWidgetArea.LeftDockWidgetArea
         )
-        self.splitDockWidget(
-            self.sidebar_dock, self.node_palette_dock, Qt.Orientation.Vertical
-        )
+        self.splitDockWidget(self.sidebar_dock, self.node_palette_dock, Qt.Orientation.Vertical)
 
         self.properties = QLabel("Select a node to inspect its properties.")
         self.properties_dock = self._dock(
@@ -128,12 +126,8 @@ class MainWindow(QMainWindow):
                 lambda checked=False, selected=name: self.set_theme(selected),
             )
         language_menu = view_menu.addMenu("Language")
-        self._action(
-            language_menu, "English", "", lambda checked=False: self.set_language("en")
-        )
-        self._action(
-            language_menu, "فارسی", "", lambda checked=False: self.set_language("fa")
-        )
+        self._action(language_menu, "English", "", lambda checked=False: self.set_language("en"))
+        self._action(language_menu, "فارسی", "", lambda checked=False: self.set_language("fa"))
 
     def _action(self, menu, text: str, shortcut: str, callback) -> None:
         action = QAction(text, self)
@@ -152,9 +146,7 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage("Select at least two nodes.", 2500)
 
     def save_graph(self) -> None:
-        path, _ = QFileDialog.getSaveFileName(
-            self, "Save Graph", "", "SH-SB Graph (*.json)"
-        )
+        path, _ = QFileDialog.getSaveFileName(self, "Save Graph", "", "SH-SB Graph (*.json)")
         if path:
             try:
                 GraphStore.save(self.workspace.current_canvas().canvas_scene.graph, Path(path))
@@ -163,9 +155,7 @@ class MainWindow(QMainWindow):
                 QMessageBox.critical(self, "Save failed", str(error))
 
     def open_graph(self) -> None:
-        path, _ = QFileDialog.getOpenFileName(
-            self, "Open Graph", "", "SH-SB Graph (*.json)"
-        )
+        path, _ = QFileDialog.getOpenFileName(self, "Open Graph", "", "SH-SB Graph (*.json)")
         if path:
             try:
                 graph = GraphStore.load(Path(path))

@@ -6,12 +6,24 @@ from uuid import uuid4
 from PySide6.QtCore import QMimeData, QPoint, QPointF, Qt
 from PySide6.QtGui import QBrush, QColor, QDrag, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
-    QGraphicsEllipseItem, QGraphicsItem, QGraphicsPathItem, QGraphicsRectItem, QGraphicsScene,
-    QGraphicsTextItem, QGraphicsView, QListWidget, QListWidgetItem,
+    QGraphicsEllipseItem,
+    QGraphicsItem,
+    QGraphicsPathItem,
+    QGraphicsRectItem,
+    QGraphicsScene,
+    QGraphicsTextItem,
+    QGraphicsView,
+    QListWidget,
+    QListWidgetItem,
 )
 
 from shsb.core.graph import (
-    CommandStack, Connection, Graph, GraphValidationError, Node, NodeGroup,
+    CommandStack,
+    Connection,
+    Graph,
+    GraphValidationError,
+    Node,
+    NodeGroup,
 )
 
 NODE_TEMPLATE_MIME = "application/x-shsb-node-template+json"
@@ -132,9 +144,7 @@ class CanvasScene(QGraphicsScene):
         end = self.node_items[edge.target_node_id].pin_position(edge.target_pin_id)
         path = QPainterPath(start)
         bend = max(45.0, abs(end.x() - start.x()) / 2)
-        path.cubicTo(
-            start.x() + bend, start.y(), end.x() - bend, end.y(), end.x(), end.y()
-        )
+        path.cubicTo(start.x() + bend, start.y(), end.x() - bend, end.y(), end.x(), end.y())
         return path
 
     def _draw_connection(self, edge: Connection) -> None:
@@ -263,8 +273,11 @@ class CanvasView(QGraphicsView):
             return None
         name, data_type = payload.get("name"), payload.get("data_type")
         if (
-            not isinstance(name, str) or not name.strip() or len(name) > 80
-            or not isinstance(data_type, str) or data_type not in SUPPORTED_NODE_TYPES
+            not isinstance(name, str)
+            or not name.strip()
+            or len(name) > 80
+            or not isinstance(data_type, str)
+            or data_type not in SUPPORTED_NODE_TYPES
         ):
             return None
         return {"name": name.strip(), "data_type": data_type}
