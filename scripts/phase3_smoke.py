@@ -33,8 +33,10 @@ def build_reference_graph() -> Graph:
             if edge_count >= 50:
                 break
             graph.add_connection(
-                Connection.create((nodes[source_index].id, "out"),
-                                  (nodes[target_index].id, "in"))
+                Connection.create(
+                    (nodes[source_index].id, "out"),
+                    (nodes[target_index].id, "in"),
+                )
             )
             edge_count += 1
         if edge_count >= 50:
