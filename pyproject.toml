@@ -1,21 +1,28 @@
 [project]
 name = "sh-sb"
 version = "0.1.0"
-description = "SH-SB – extensible desktop dev environment"
-authors = ["Your Name <you@example.com>"]
+description = "SH-SB – extensible desktop development environment"
+authors = ["Aiden0091 <amirchatbot@gmail.com>"]
 requires-python = ">=3.12"
 license = "MIT"
 
-[dependencies]
-PySide6 = "^6.5"
-uv = "^0.3"
+[build-system]
+requires = ["setuptools>=64", "wheel", "uv"]
+build-backend = "setuptools.build_meta"
 
-[dev-dependencies]
+[project.dependencies]
+PySide6 = "^6.5"
+
+[project.optional-dependencies]
+uv = ["uv==0.4.0"]
+
+[project.optional-dependencies.development]
 pytest = "^8.0"
 ruff = "^0.6"
 
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["shsb.*"]
+
 [tool.ruff]
 line-length = 120
-
-[tool.uv]
-# Pin exact versions for reproducibility
