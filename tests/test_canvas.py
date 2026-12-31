@@ -6,7 +6,7 @@ from shsb.core.graph import GraphValidationError, Node
 from shsb.desktop.canvas import CanvasScene, CanvasView
 
 
-def test_canvas_connection_creation_and_undo_redo():
+def test_canvas_connection_creation_and_undo_redo(qapp):
     scene = CanvasScene()
     source = scene.add_node(QPointF(0, 0))
     target = scene.add_node(QPointF(320, 0))
@@ -21,7 +21,7 @@ def test_canvas_connection_creation_and_undo_redo():
     assert len(scene.graph.connections) == 1
 
 
-def test_canvas_reversed_pin_selection_is_normalized():
+def test_canvas_reversed_pin_selection_is_normalized(qapp):
     scene = CanvasScene()
     source = scene.add_node()
     target = scene.add_node(QPointF(300, 0))
@@ -33,7 +33,7 @@ def test_canvas_reversed_pin_selection_is_normalized():
     assert edge.target_node_id == target.id
 
 
-def test_canvas_rejects_invalid_connection_without_corrupting_history():
+def test_canvas_rejects_invalid_connection_without_corrupting_history(qapp):
     scene = CanvasScene()
     source = Node.create("Number", data_type="number")
     target = Node.create("Text", data_type="text")
@@ -49,7 +49,7 @@ def test_canvas_rejects_invalid_connection_without_corrupting_history():
     assert not scene.undo()
 
 
-def test_canvas_node_move_is_undoable_and_redoable():
+def test_canvas_node_move_is_undoable_and_redoable(qapp):
     scene = CanvasScene()
     node = scene.add_node(QPointF(10, 20))
     item = scene.node_items[node.id]
@@ -65,7 +65,7 @@ def test_canvas_node_move_is_undoable_and_redoable():
     assert (scene.graph.nodes[node.id].x, scene.graph.nodes[node.id].y) == (140, 260)
 
 
-def test_canvas_group_and_delete_selected_nodes():
+def test_canvas_group_and_delete_selected_nodes(qapp):
     scene = CanvasScene()
     first = scene.add_node()
     second = scene.add_node(QPointF(300, 0))
