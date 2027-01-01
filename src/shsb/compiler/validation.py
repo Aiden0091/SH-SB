@@ -200,11 +200,15 @@ class GraphSemanticValidator:
         if len(entries) == 1:
             reachable = self._reachable(entries[0], exec_adjacency)
             for node_id, definition in definitions.items():
-                if definition.semantics in {
-                    NodeSemantics.EFFECT,
-                    NodeSemantics.TERMINATOR,
-                    NodeSemantics.CONTROL_FLOW,
-                } and node_id not in reachable:
+                if (
+                    definition.semantics
+                    in {
+                        NodeSemantics.EFFECT,
+                        NodeSemantics.TERMINATOR,
+                        NodeSemantics.CONTROL_FLOW,
+                    }
+                    and node_id not in reachable
+                ):
                     diagnostics.append(
                         Diagnostic(
                             DiagnosticCode.NODE_UNREACHABLE,
