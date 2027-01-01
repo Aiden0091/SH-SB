@@ -59,8 +59,7 @@ class GraphToIRLowerer:
         module_id = f"module:{fingerprint[:20]}"
 
         definitions = {
-            node_id: self.registry.resolve_node(node)
-            for node_id, node in graph.nodes.items()
+            node_id: self.registry.resolve_node(node) for node_id, node in graph.nodes.items()
         }
         start_nodes = [
             node_id
