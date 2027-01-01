@@ -25,13 +25,16 @@ class IRSerializer:
             raise IRSerializationError(
                 "Cannot serialize invalid IR: " + "; ".join(item.message for item in errors)
             )
-        return json.dumps(
-            module.to_dict(),
-            ensure_ascii=False,
-            sort_keys=True,
-            indent=2,
-            allow_nan=False,
-        ) + "\n"
+        return (
+            json.dumps(
+                module.to_dict(),
+                ensure_ascii=False,
+                sort_keys=True,
+                indent=2,
+                allow_nan=False,
+            )
+            + "\n"
+        )
 
     def loads(self, source: str) -> IRModule:
         try:
