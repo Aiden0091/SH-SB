@@ -10,7 +10,7 @@ from shsb.core.graph import Graph
 from shsb.ir.diagnostics import Diagnostic, DiagnosticCode, Severity
 from shsb.ir.model import IRBlock, IRLiteral, IRModule, IRPrint, SourceOrigin
 from shsb.ir.types import ANY
-from shsb.nodes.definitions import NodeDefinitionError, NodeSemantics
+from shsb.nodes.definitions import NodeSemantics
 from shsb.nodes.registry import NodeRegistry
 from shsb.compiler.validation import GraphSemanticValidator, ValidationResult
 
