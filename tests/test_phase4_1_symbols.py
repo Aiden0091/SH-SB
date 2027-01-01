@@ -6,9 +6,7 @@ from shsb.ir.types import INT, STR
 
 def test_symbol_table_resolves_nearest_lexical_binding():
     table = SymbolTable()
-    module_symbol = table.declare(
-        "value", origin_node_id="node-module", annotation=INT
-    )
+    module_symbol = table.declare("value", origin_node_id="node-module", annotation=INT)
     function_scope = table.create_function_scope("calculate")
     function_symbol = table.declare(
         "value",
