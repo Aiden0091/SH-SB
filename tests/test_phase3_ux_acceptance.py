@@ -98,13 +98,13 @@ def test_project_explorer_rejects_path_traversal(qapp, tmp_path):
 def test_welcome_is_full_workspace_and_restores_editor_panels(qapp):
     window = MainWindow()
     assert window.workspace.currentWidget() is window.welcome_page
-    assert not window.workspace.tabBar().isVisible()
+    assert window.workspace.tabBar().isHidden()
     assert window.main_toolbar.isHidden()
     assert window.statusBar().isHidden()
     assert all(dock.isHidden() for dock in window._workspace_docks())
 
     window.new_blueprint()
-    assert window.workspace.tabBar().isVisible()
+    assert not window.workspace.tabBar().isHidden()
     assert window.main_toolbar.isVisible()
     assert all(not dock.isHidden() for dock in window._workspace_docks())
 
