@@ -2,6 +2,13 @@
 
 This branch adds the first compiler-front-end contracts and Graph-to-IR vertical slice. It does not yet generate or execute Python.
 
+## Verified CI baseline
+
+- Branch head tested: `c2ea5421f3f7268c0d66ff830b44962cabe39d78`
+- Windows / Python 3.12: lockfile, Ruff format, Ruff lint, 106 pytest tests and Canvas smoke test PASS.
+- Ubuntu / Python 3.12: lockfile, Ruff format, Ruff lint, 106 pytest tests and Canvas smoke test PASS.
+- Run: https://github.com/Aiden0091/SH-SB/actions/runs/53179735445
+
 ## 1. Get the branch
 
 If the Phase 3.1 base is already local:
