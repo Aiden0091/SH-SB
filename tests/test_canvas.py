@@ -25,7 +25,7 @@ def test_canvas_connection_creation_and_undo_redo(qapp):
 def test_canvas_reversed_pin_selection_is_normalized(qapp):
     scene = CanvasScene()
     source = scene.add_node()
-    target = scene.add_node(QPointF(300, 0))
+    target = scene.add_node(QPointF(420, 0))
 
     scene.connect_pins((target.id, "in"), (source.id, "out"))
 
