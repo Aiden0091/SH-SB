@@ -2051,7 +2051,7 @@ SH-SB باید به‌صورت یک پلتفرم مهندسی نرم‌افزا�
 1. Execution Input/Output در نوار بالایی.
 2. Data Input/Output تایپ‌دار در طرفین Node.
 
-Execution فقط به Execution وصل می‌شود. Data فقط به Data متصل می‌شود. wildcard نوع `any` صرفاً برای Data معتبر است.
+Execution فقط به Execution وصل می‌شود. Data فقط به Data با نوع اعلام‌شده دقیقاً یکسان متصل می‌شود. نوع `any` یک نوع مستقل است و wildcard نیست.
 
 ## 29.4 قرارداد ذخیره‌سازی و تبادل
 
