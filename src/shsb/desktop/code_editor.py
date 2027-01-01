@@ -18,10 +18,9 @@ from PySide6.QtGui import (
     QPainter,
     QSyntaxHighlighter,
     QTextCharFormat,
-    QTextEdit,
     QTextFormat,
 )
-from PySide6.QtWidgets import QCompleter, QPlainTextEdit, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QCompleter, QPlainTextEdit, QTextEdit, QVBoxLayout, QWidget
 
 
 class PythonHighlighter(QSyntaxHighlighter):
