@@ -14,8 +14,16 @@ from PySide6.QtWidgets import QInputDialog, QMenu, QMessageBox, QTreeWidget, QTr
 PROJECT_ITEM_MIME = "application/x-shsb-project-symbol+json"
 VISIBLE_SUFFIXES = {".py", ".md", ".toml", ".json", ".txt", ".yaml", ".yml", ".ini", ".cfg", ".csv"}
 IGNORED_DIRECTORIES = {
-    "__pycache__", ".venv", "venv", "node_modules", ".git", ".mypy_cache",
-    ".pytest_cache", ".ruff_cache", "dist", "build",
+    "__pycache__",
+    ".venv",
+    "venv",
+    "node_modules",
+    ".git",
+    ".mypy_cache",
+    ".pytest_cache",
+    ".ruff_cache",
+    "dist",
+    "build",
 }
 
 
@@ -81,35 +89,45 @@ class ProjectExplorer(QTreeWidget):
             return
         for node in tree.body:
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                args = [a.arg for a in (*node.args.posonlyargs, *node.args.args, *node.args.kwonlyargs)]
+                args = [
+                    a.arg for a in (*node.args.posonlyargs, *node.args.args, *node.args.kwonlyargs)
+                ]
                 item = QTreeWidgetItem(["ƒ  " + node.name + "(" + ", ".join(args) + ")"])
                 item.setData(
-                    0, Qt.ItemDataRole.UserRole,
+                    0,
+                    Qt.ItemDataRole.UserRole,
                     {"kind": "function", "path": str(path), "name": node.name, "args": args},
                 )
                 parent.addChild(item)
             elif isinstance(node, ast.ClassDef):
                 child = QTreeWidgetItem(["class " + node.name])
                 child.setData(
-                    0, Qt.ItemDataRole.UserRole,
+                    0,
+                    Qt.ItemDataRole.UserRole,
                     {"kind": "class", "path": str(path), "name": node.name},
                 )
                 parent.addChild(child)
                 for member in node.body:
                     if isinstance(member, (ast.FunctionDef, ast.AsyncFunctionDef)):
                         args = [
-                            a.arg for a in (
-                                *member.args.posonlyargs, *member.args.args, *member.args.kwonlyargs
+                            a.arg
+                            for a in (
+                                *member.args.posonlyargs,
+                                *member.args.args,
+                                *member.args.kwonlyargs,
                             )
                         ]
                         method = QTreeWidgetItem(
                             ["ƒ  " + member.name + "(" + ", ".join(args) + ")"]
                         )
                         method.setData(
-                            0, Qt.ItemDataRole.UserRole,
+                            0,
+                            Qt.ItemDataRole.UserRole,
                             {
-                                "kind": "method", "path": str(path),
-                                "name": node.name + "." + member.name, "args": args,
+                                "kind": "method",
+                                "path": str(path),
+                                "name": node.name + "." + member.name,
+                                "args": args,
                             },
                         )
                         child.addChild(method)
@@ -136,7 +154,10 @@ class ProjectExplorer(QTreeWidget):
     def mime_data_for_item(item):
         data = item.data(0, Qt.ItemDataRole.UserRole) if item else None
         if not isinstance(data, dict) or data.get("kind") not in {
-            "python_file", "file", "function", "class",
+            "python_file",
+            "file",
+            "function",
+            "class",
         }:
             return None
         mime = QMimeData()
@@ -279,7 +300,8 @@ class ProjectExplorer(QTreeWidget):
             target = self._selected_path()
             if target is not None:
                 answer = QMessageBox.question(
-                    self, "Delete project item",
+                    self,
+                    "Delete project item",
                     f"Delete '{target.name}'? This cannot be undone.",
                     QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                     QMessageBox.StandardButton.No,
