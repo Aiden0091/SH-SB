@@ -304,6 +304,11 @@ class MainWindow(QMainWindow):
         if state:
             self.restoreState(state)
         else:
+            # Establish a visible editor layout before the Welcome presentation hides it.
+            for dock in self._workspace_docks():
+                dock.show()
+            self.main_toolbar.show()
+            self.statusBar().show()
             self.resizeDocks(
                 [self.project_dock, self.palette_dock, self.properties_dock],
                 [270, 250, 300],
@@ -324,6 +329,8 @@ class MainWindow(QMainWindow):
         self.workspace.tabBar().setVisible(not showing_welcome)
         if showing_welcome:
             if self._welcome_dock_visibility is None:
+                # Persist the editor layout before hiding docks for the Welcome page.
+                self.settings.setValue("window/state", self.saveState())
                 self._welcome_dock_visibility = {
                     dock: not dock.isHidden() for dock in self._workspace_docks()
                 }
@@ -344,7 +351,9 @@ class MainWindow(QMainWindow):
 
     def _persist_window_state(self):
         self.settings.setValue("window/geometry", self.saveGeometry())
-        self.settings.setValue("window/state", self.saveState())
+        # Do not persist Welcome's temporary hidden-dock presentation as editor layout.
+        if self.workspace.currentWidget() is not self.welcome_page:
+            self.settings.setValue("window/state", self.saveState())
 
     def _reset_window_layout(self):
         self.settings.remove("window/geometry")
