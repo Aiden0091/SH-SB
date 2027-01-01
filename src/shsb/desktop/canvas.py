@@ -18,8 +18,6 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from shsb.desktop.blueprint_node import BlueprintNodeItem as NodeItem
-
 from shsb.core.graph import (
     CommandStack,
     Connection,
@@ -30,6 +28,8 @@ from shsb.core.graph import (
     Pin,
     PinDirection,
 )
+
+from shsb.desktop.blueprint_node import BlueprintNodeItem as NodeItem
 
 NODE_TEMPLATE_MIME = "application/x-shsb-node-template+json"
 SUPPORTED_NODE_TYPES = {"any", "bool", "int", "float", "str"}
