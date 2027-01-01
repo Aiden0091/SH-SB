@@ -7,7 +7,6 @@ import json
 
 from shsb.core.graph import Graph
 
-
 SNAPSHOT_MARKER = "SH-SB Blueprint snapshot."
 
 
