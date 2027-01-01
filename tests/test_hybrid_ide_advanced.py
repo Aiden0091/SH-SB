@@ -481,6 +481,7 @@ def test_closing_modified_document_saves_source_and_refreshes_sidecar(qapp, tmp_
     window.open_source_file(source)
     key = str(source.resolve())
     editor = window.editors[key]
+    session = window.sessions[key]
     editor.editor.setPlainText("def main(value: int = 7):\n    return value\n")
     monkeypatch.setattr(
         QMessageBox,
@@ -493,7 +494,7 @@ def test_closing_modified_document_saves_source_and_refreshes_sidecar(qapp, tmp_
 
     assert source.read_text(encoding="utf-8") == "def main(value: int = 7):\n    return value\n"
     assert key not in window.sessions
-    assert (tmp_path / ".shsb" / "graphs" / "src" / "main.py.graph.json").is_file()
+    assert session.sidecar_path.is_file()
     window.close()
 
 
