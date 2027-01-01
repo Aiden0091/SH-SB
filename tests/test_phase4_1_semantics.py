@@ -86,7 +86,7 @@ def test_semantic_validator_rejects_unconnected_required_data_input():
 
 
 def test_semantic_validator_rejects_multiple_data_sources_for_one_input():
-    graph, registry, _, print_nodes, literals, _ = build_linear_graph("first")
+    graph, registry, _, print_nodes, _, _ = build_linear_graph("first")
     second = registry.resolve("shsb.value.literal").instantiate(config={"value": "second"})
     graph.add_node(second)
     graph.add_connection(Connection.create((second.id, "value"), (print_nodes[0].id, "value")))
@@ -116,7 +116,7 @@ def test_semantic_validator_rejects_execution_fan_out():
 
 
 def test_semantic_validator_detects_execution_cycle():
-    graph, registry, start, print_nodes, _, end = build_linear_graph("a", "b")
+    graph, registry, _, print_nodes, _, _ = build_linear_graph("a", "b")
     graph.add_connection(
         Connection.create((print_nodes[1].id, "exec_out"), (print_nodes[0].id, "exec_in"))
     )
@@ -131,7 +131,7 @@ def test_semantic_validator_detects_execution_cycle():
 
 
 def test_semantic_validator_rejects_execution_data_family_mismatch():
-    graph, registry, start, print_nodes, _, _ = build_linear_graph("hello")
+    graph, registry, _, print_nodes, _, _ = build_linear_graph("hello")
     edge = next(
         edge for edge in graph.connections.values()
         if edge.target_node_id == print_nodes[0].id and edge.target_pin_id == "value"
