@@ -160,6 +160,7 @@ class BlueprintNodeItem(QGraphicsRectItem):
         item.setFont(self._font(size, bold))
         item.setTextWidth(width)
         item.setPos(position)
+        item.setAcceptedMouseButtons(Qt.MouseButton.NoButton)
         return item
 
     def _add_pin(
@@ -192,7 +193,7 @@ class BlueprintNodeItem(QGraphicsRectItem):
             label_color = "#e6edf6"
             label_bold = True
         elif label_side == "data-input":
-            label = f"{pin.name}  ·  {pin.data_type}"
+            label = f"{pin.name} : {pin.data_type}"
             label_position = QPointF(14, position.y() - 9)
             label_width = LABEL_WIDTH
             label_color = "#dce6f1"
