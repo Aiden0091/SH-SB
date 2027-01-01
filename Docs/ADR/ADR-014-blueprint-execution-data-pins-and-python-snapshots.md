@@ -18,7 +18,7 @@ Users also need backup formats that can be reopened. A JSON graph is canonical, 
 - A pin whose data type is `exec` represents control flow, not a value.
 - Execution pins connect only to execution pins.
 - Data pins connect only to data pins.
-- For data pins, `any` remains a wildcard; it never matches `exec`.
+- Data pins connect only when their declared type strings match exactly. `any` is an ordinary declared type, not a wildcard; an `any` pin connects only to another `any` pin.
 - New Blueprint nodes expose an execution input and output in a dedicated top lane.
 - Typed value inputs and outputs remain on the node's left and right sides.
 - Function-definition and function-reference nodes expose execution pins as well as typed parameter and return pins.
@@ -68,7 +68,7 @@ A project-backed Python document continues to store its Blueprint sidecar under 
 
 - A valid execution-to-execution connection is accepted.
 - Execution-to-data and data-to-execution connections are rejected.
-- Type-compatible data connections continue to work.
+- Exact same-type data connections are accepted; `int` to `float`, `any` to `int`, and other unequal types are rejected.
 - Legacy JSON loads with execution pins added while preserving existing data-pin identities.
 - JSON backup round-trips the graph.
 - Python snapshot round-trips through AST/literal parsing and does not execute arbitrary module code.
