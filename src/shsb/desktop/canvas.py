@@ -498,7 +498,6 @@ class CanvasView(QGraphicsView):
             "python_file",
             "file",
             "function",
-            "class",
         }:
             return None
         path = payload.get("path")
