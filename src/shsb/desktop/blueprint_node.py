@@ -26,13 +26,12 @@ class BlueprintNodeItem(QGraphicsRectItem):
         self.data_inputs = [pin for pin in node.inputs if pin.data_type != "exec"]
         self.data_outputs = [pin for pin in node.outputs if pin.data_type != "exec"]
         rows = max(len(self.data_inputs), len(self.data_outputs), 1)
-        self.header_height = 48.0
-        self.flow_lane_height = 31.0 if self.exec_inputs or self.exec_outputs else 0.0
+        self.header_height = 58.0
+        self.flow_lane_height = 34.0 if self.exec_inputs or self.exec_outputs else 0.0
         self.body_top = self.header_height + self.flow_lane_height
         height = self.body_top + rows * DATA_ROW_HEIGHT + 13.0
         super().__init__(0.0, 0.0, NODE_WIDTH, height)
 
-        self.setObjectName if hasattr(self, "setObjectName") else None
         self.setPos(node.x, node.y)
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable)
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable)
