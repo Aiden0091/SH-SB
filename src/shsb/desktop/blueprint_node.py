@@ -13,11 +13,11 @@ from PySide6.QtWidgets import (
 
 from shsb.core.graph import Node
 
-NODE_WIDTH = 260.0
+NODE_WIDTH = 340.0
 HEADER_HEIGHT = 58.0
 EXEC_LANE_HEIGHT = 34.0
 DATA_ROW_HEIGHT = 30.0
-LABEL_WIDTH = 104.0
+LABEL_WIDTH = 140.0
 
 
 class BlueprintNodeItem(QGraphicsRectItem):
@@ -75,9 +75,9 @@ class BlueprintNodeItem(QGraphicsRectItem):
         self.setPen(QPen(QColor("#40546a"), 1.2))
 
         self.title_item = self._add_text(
-            self._elide(node.name, 174, 10, True),
+            self._elide(node.name, 238, 10, True),
             QPointF(14, 8),
-            174,
+            238,
             10,
             "#f5f8fc",
             bold=True,
