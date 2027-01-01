@@ -7,12 +7,9 @@ from PySide6.QtCore import QMimeData, QPoint, QPointF, QStringListModel, Qt, Sig
 from PySide6.QtGui import QBrush, QColor, QDrag, QPainter, QPainterPath, QPen, QPolygonF, QShortcut
 from PySide6.QtWidgets import (
     QCompleter,
-    QGraphicsEllipseItem,
     QGraphicsItem,
     QGraphicsPathItem,
-    QGraphicsRectItem,
     QGraphicsScene,
-    QGraphicsTextItem,
     QGraphicsView,
     QLineEdit,
     QListWidget,
@@ -68,86 +65,6 @@ class ConnectionGraphicItem(QGraphicsPathItem):
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(self.color)
         painter.drawPolygon(QPolygonF([end, left, right]))
-
-
-class NodeItem(QGraphicsRectItem):
-    """Visual representation of one graph node and its pins."""
-
-    def __init__(self, node: Node) -> None:
-        height = max(82, 48 + max(len(node.inputs), len(node.outputs)) * 24)
-        super().__init__(0, 0, 190, height)
-        self.node_id = node.id
-        self.setPos(node.x, node.y)
-        self.data_type = node.metadata.get(
-            "node_type", node.inputs[0].data_type if node.inputs else "any"
-        )
-        self.setBrush(QBrush(QColor("#202b38")))
-        self.setPen(QPen(QColor("#536579"), 1.5))
-        self.setFlag(QGraphicsRectItem.GraphicsItemFlag.ItemIsMovable)
-        self.setFlag(QGraphicsRectItem.GraphicsItemFlag.ItemIsSelectable)
-        self.setFlag(QGraphicsRectItem.GraphicsItemFlag.ItemSendsGeometryChanges)
-        self.setZValue(1)
-        title = QGraphicsTextItem(node.name, self)
-        title.setDefaultTextColor(QColor("#f7f9fc"))
-        title.setPos(12, 7)
-        title.setTextWidth(164)
-        signature = node.metadata.get("signature")
-        if signature:
-            subtitle = QGraphicsTextItem(signature, self)
-            subtitle.setDefaultTextColor(QColor("#a9b9cc"))
-            subtitle.setTextWidth(164)
-            subtitle.setPos(12, 27)
-        self.setToolTip("Type: " + self.data_type + "\\nNode ID: " + node.id)
-        self.pins: dict[str, QPointF] = {}
-        for pins, x, is_input in ((node.inputs, 0, True), (node.outputs, 190, False)):
-            for index, pin in enumerate(pins):
-                y = 48 + index * 24
-                marker = QGraphicsEllipseItem(-5, -5, 10, 10, self)
-                marker.setPos(x, y)
-                marker.setBrush(QBrush(QColor("#65c7a5" if is_input else "#e6b566")))
-                marker.setPen(QPen(QColor("#18202a"), 1))
-                marker.setData(0, (node.id, pin.id))
-                label = QGraphicsTextItem(pin.name, self)
-                label.setDefaultTextColor(QColor("#dce4ed"))
-                label.setPos(10 if is_input else 105, y - 12)
-                self.pins[pin.id] = QPointF(x, y)
-
-    def paint(self, painter, option, widget=None):
-        colors = {
-            "any": ("#34445a", "#8aa6c8"),
-            "int": ("#173e58", "#48b9e8"),
-            "float": ("#44345e", "#b18af4"),
-            "str": ("#17483f", "#55c6a4"),
-            "bool": ("#59401e", "#e7ad52"),
-            "module": ("#274e62", "#55bce6"),
-            "function": ("#354b72", "#88aef6"),
-            "callable": ("#4d3b68", "#c3a0ff"),
-        }
-        header, accent = colors.get(self.data_type, colors["any"])
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setPen(QPen(QColor(accent), 1.6 if self.isSelected() else 1.1))
-        painter.setBrush(QBrush(QColor("#202b38")))
-        painter.drawRoundedRect(self.rect(), 9, 9)
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(QColor(header)))
-        painter.drawRoundedRect(
-            self.rect().adjusted(1, 1, -1, -max(1, self.rect().height() - 38)), 8, 8
-        )
-        if self.isSelected():
-            painter.setPen(QPen(QColor("#e8f1ff"), 1, Qt.PenStyle.DashLine))
-            painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.drawRoundedRect(self.rect().adjusted(3, 3, -3, -3), 7, 7)
-
-    def pin_position(self, pin_id: str) -> QPointF:
-        return self.mapToScene(self.pins[pin_id])
-
-    def itemChange(self, change, value):
-        result = super().itemChange(change, value)
-        if change == QGraphicsItem.GraphicsItemChange.ItemPositionHasChanged:
-            current_scene = self.scene()
-            if isinstance(current_scene, CanvasScene):
-                current_scene.refresh_connections()
-        return result
 
 
 from shsb.desktop.blueprint_node import BlueprintNodeItem as NodeItem
@@ -325,6 +242,12 @@ class CanvasScene(QGraphicsScene):
     ) -> None:
         super().__init__(parent)
         self.graph = graph or Graph()
+        # Upgrade pre-execution-pin graph documents in memory without changing schema v1.
+        for node in self.graph.nodes.values():
+            if not any(pin.id == "exec_in" for pin in node.inputs):
+                node.inputs.insert(0, Pin("exec_in", "Exec In", PinDirection.INPUT, "exec"))
+            if not any(pin.id == "exec_out" for pin in node.outputs):
+                node.outputs.insert(0, Pin("exec_out", "Exec Out", PinDirection.OUTPUT, "exec"))
         self.commands = command_stack or CommandStack(self.graph)
         self.node_items: dict[str, NodeItem] = {}
         self.connection_items: dict[str, ConnectionGraphicItem] = {}
