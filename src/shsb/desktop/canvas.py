@@ -121,7 +121,7 @@ class MiniMapOverlay(QWidget):
     """Clickable overview of all nodes and the current viewport."""
 
     def __init__(self, view):
-        super().__init__(view.viewport())
+        super().__init__(view)
         self.view = view
         self.setObjectName("canvas_minimap")
         self.setFixedSize(190, 132)
@@ -190,7 +190,7 @@ class NodeSearchOverlay(QLineEdit):
     """Fast node finder shown directly on the canvas."""
 
     def __init__(self, view):
-        super().__init__(view.viewport())
+        super().__init__(view)
         self.view = view
         self.setObjectName("node_search")
         self.setPlaceholderText("Search nodes…  (Ctrl+K)")
@@ -432,16 +432,30 @@ class CanvasView(QGraphicsView):
         self._pan: QPoint | None = None
         self.search_overlay = NodeSearchOverlay(self)
         self.minimap = MiniMapOverlay(self)
+        self._position_overlays()
+        self.horizontalScrollBar().valueChanged.connect(self.minimap.update)
+        self.verticalScrollBar().valueChanged.connect(self.minimap.update)
         shortcut = QShortcut("Ctrl+K", self)
         shortcut.activated.connect(self.show_node_search)
         apply_shortcut = QShortcut("Ctrl+Shift+S", self)
         apply_shortcut.activated.connect(self.applyBlueprintRequested.emit)
         self.canvas_scene.graphChanged.connect(self.minimap.update)
 
+    def _position_overlays(self) -> None:
+        """Anchor canvas overlays to the visible viewport, never to scrolled scene content."""
+        viewport_rect = self.viewport().geometry()
+        self.search_overlay.move(viewport_rect.x() + 12, viewport_rect.y() + 12)
+        self.minimap.move(
+            viewport_rect.x() + viewport_rect.width() - self.minimap.width() - 12,
+            viewport_rect.y() + viewport_rect.height() - self.minimap.height() - 12,
+        )
+        self.search_overlay.raise_()
+        self.minimap.raise_()
+
     def show_node_search(self):
+        self._position_overlays()
         self.search_overlay.refresh_candidates("")
         self.search_overlay.show()
-        self.search_overlay.move(12, 12)
         self.search_overlay.setFocus()
         self.search_overlay.selectAll()
 
@@ -452,11 +466,8 @@ class CanvasView(QGraphicsView):
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
-        self.search_overlay.move(12, 12)
-        self.minimap.move(
-            self.viewport().width() - self.minimap.width() - 12,
-            self.viewport().height() - self.minimap.height() - 12,
-        )
+        self._position_overlays()
+        self.minimap.update()
 
     def build_context_menu(self, item=None, scene_position=None):
         if item is not None:
