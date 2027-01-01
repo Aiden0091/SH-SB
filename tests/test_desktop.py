@@ -73,7 +73,9 @@ def test_project_open_switches_welcome_to_project_context(qapp, tmp_path, monkey
     assert window.project_root == tmp_path.resolve()
     assert window.workspace.currentWidget() is not window.welcome_page
     assert isinstance(window.workspace.currentWidget(), CanvasView)
-    assert window.workspace.tabText(window.workspace.currentIndex()) == tmp_path.name + " • Workspace"
+    assert (
+        window.workspace.tabText(window.workspace.currentIndex()) == tmp_path.name + " • Workspace"
+    )
     assert all(not dock.isHidden() for dock in window._workspace_docks())
     assert not window.main_toolbar.isHidden()
     assert any(
@@ -159,7 +161,11 @@ def test_canvas_overlays_stay_pinned_when_canvas_scrolls_and_resizes(qapp):
     view.resize(1100, 760)
     qapp.processEvents()
     viewport_rect = view.viewport().geometry()
-    assert view.minimap.x() == viewport_rect.x() + viewport_rect.width() - view.minimap.width() - 12
-    assert view.minimap.y() == viewport_rect.y() + viewport_rect.height() - view.minimap.height() - 12
+    assert (
+        view.minimap.x() == viewport_rect.x() + viewport_rect.width() - view.minimap.width() - 12
+    )
+    assert (
+        view.minimap.y() == viewport_rect.y() + viewport_rect.height() - view.minimap.height() - 12
+    )
     assert view.minimap.pos() != initial_minimap_position
     view.close()
