@@ -40,6 +40,7 @@
 25. ریسک‌ها و راهکارهای کاهش ریسک
 26. تصمیمات باز و موارد خارج از محدوده نسخه 1.0
 27. تعریف Done و چک‌لیست انتشار
+29. الحاقیه Phase 3.1 — Hybrid IDE / Blueprint UX
 28. واژه‌نامه
 
 ---
@@ -88,6 +89,8 @@ SH-SB زمانی به هدف نسخه 1.0 رسیده است که کاربر بت
 | ADR-010 | مدیریت افزونه | Plugin Manager متصل به GitHub Registry |
 | ADR-011 | به‌روزرسانی | امن، قابل راستی‌آزمایی، مرحله‌ای و دارای Rollback |
 | ADR-012 | خروجی اصلی | برنامه دسکتاپ Python |
+| ADR-013 | پشته UI در Phase 3.1 | PySide6 بومی و Canvas اختصاصی SH-SB؛ عدم ادغام NodeGraphQt و QTMonaco در Runtime فعلی | 
+| ADR-014 | قرارداد پین و تبادل Blueprint | جداسازی Execution/Data؛ JSON مرجع؛ Python Snapshot غیرقابل اجرا و قابل بازیابی با AST |
 
 ## 2.1 اصول غیرقابل مذاکره
 
@@ -1368,6 +1371,50 @@ sh-sb/
 - اتصالات نامعتبر شناسایی شوند.
 - عملیات اصلی در UI Thread موجب Freeze محسوس نشوند.
 
+## Phase 3.1 — Hybrid IDE / Blueprint Workspace
+
+**زمان تخمینی:** 3 تا 5 هفته توسعه تکمیلی، جدا از مدت صرف‌شده برای Phase 3
+
+**هدف:** تبدیل Canvas به تجربه کاری واقعی Code + Blueprint با یک مدل سند و یک مدل گراف مشترک.
+
+**ورودی مورد نیاز:**
+- Phase 3 Graph Engine و Command Stack
+- Desktop Shell و Project Explorer
+- قرارداد AST و Project Symbol Reference
+- تصمیمات ADR-013 و ADR-014
+
+**فعالیت‌ها:**
+- Welcome Page و Recent Projects
+- ساخت/بازکردن پروژه و مدیریت پایه فایل‌ها
+- Docking، Floating، بستن پنل‌ها و ذخیره چیدمان
+- Code/Blueprint paired tabs
+- Python AST indexing و function reference nodes بین فایل‌ها
+- پین‌های Execution و Data با اعتبارسنجی مستقل
+- Blueprint node renderer اختصاصی و Inspector
+- بازکردن JSON و Python Snapshot به حالت Blueprint
+- ذخیره پشتیبان JSON و Python Snapshot
+- آزمون‌های UI و مدل روی Windows و Linux
+- تست تعاملی دسکتاپ و ثبت گزارش پذیرش
+
+**خروجی مورد نیاز:**
+- Workspace چندسندی Code/Blueprint
+- Project Explorer قابل استفاده
+- Canvas با پین‌های جریان اجرا و داده
+- رفت‌وبرگشت ایمن بین Blueprint JSON و Python Snapshot
+- مستندات و ADRهای به‌روزشده
+
+**معیار پذیرش:**
+- اجرای تازه برنامه با Welcome شروع شود.
+- پنل‌ها قابل جابه‌جایی، شناور و بازیابی چیدمان باشند.
+- Code و Blueprint فایل Python یک Session مشترک داشته باشند.
+- Function سطح بالای فایل دیگر به شکل Reference Node قابل استفاده باشد.
+- اتصال Execution به Data و برعکس رد شود.
+- JSON و Python Snapshot بدون اجرای کد قابل بازیابی باشند.
+- CI روی Windows و Ubuntu سبز باشد.
+- تست دسکتاپ واقعی روی هر دو سیستم‌عامل ثبت و تأیید شده باشد.
+
+**مرز فاز:** Python Snapshot فقط نسخه ساختاری Graph است؛ Code Generation اجرایی و Graph Runtime در Phase 4 قرار دارند. ادغام کتابخانه‌های خارجی فقط از مسیر ADR و بررسی مجوز/سازگاری ممکن است.
+
 ## Phase 4 — Python Engine & Code Generation
 
 **زمان تخمینی:** 5 تا 6 هفته
@@ -1975,3 +2022,50 @@ SH-SB باید به‌صورت یک پلتفرم مهندسی نرم‌افزا�
 ---
 
 **SH-SB — Still Here. Still Building.**
+
+
+---
+
+# 29. الحاقیه 2027-01-01 — وضعیت و قرارداد Phase 3.1
+
+این الحاقیه برنامه اولیه را با آنچه در مخزن پیاده‌سازی شده و معیارهای پذیرش جدید همگام می‌کند.
+
+## 29.1 وضعیت واقعی فازها
+
+- Phase 3 — Unified Canvas & Graph Engine: در شاخه اصلی ادغام شده است.
+- Phase 3.1 — Hybrid IDE / Blueprint Workspace: به‌عنوان مرحله تکمیلی بعد از Phase 3 تعریف شده؛ تا عبور تست تعاملی Windows و Linux نباید Done اعلام شود.
+- Phase 4 — Python Engine & Code Generation: هنوز فاز بعدی است و شامل IR، تولید AST، اجرای ایزوله و کنسول خواهد بود.
+
+## 29.2 UX و گردش کار مورد انتظار
+
+- برنامه در شروع روی Welcome Page باز می‌شود و پروژه‌های اخیر را نمایش می‌دهد.
+- Project Explorer امکان مرور، بازکردن و مدیریت پایه فایل‌ها/پوشه‌ها را فراهم می‌کند.
+- پنل‌های اصلی قابل جابه‌جایی، شناور و بستن هستند؛ View actions و Reset Layout باید قابل اتکا باشند.
+- هر فایل Python در پروژه می‌تواند دو نمای Code و Blueprint داشته باشد که یک Session را به اشتراک می‌گذارند.
+- پروژه‌ها و فایل‌های مرجع از طریق AST بررسی می‌شوند؛ کد پروژه هنگام Indexing اجرا نمی‌شود.
+- توابع سطح بالای فایل‌های دیگر به‌صورت Function Reference Node قابل استفاده‌اند.
+
+## 29.3 قرارداد گراف
+
+هر Node استاندارد دو خانواده Pin دارد:
+1. Execution Input/Output در نوار بالایی.
+2. Data Input/Output تایپ‌دار در طرفین Node.
+
+Execution فقط به Execution وصل می‌شود. Data فقط به Data متصل می‌شود. wildcard نوع `any` صرفاً برای Data معتبر است.
+
+## 29.4 قرارداد ذخیره‌سازی و تبادل
+
+- JSON نسخه‌دار، قالب مرجع و قابل ویرایش Blueprint است.
+- Sidecarهای پروژه در `.shsb/graphs/` نگهداری می‌شوند.
+- Save As JSON برای Backup مستقل فراهم است.
+- Python Snapshot داده Graph را در `GRAPH_SPEC` نگهداری می‌کند؛ واردکردن آن با AST و literal parsing انجام می‌شود و هیچ کدی اجرا نمی‌شود.
+- Python Snapshot جایگزین Code Generation نیست. تولید کد اجرایی و Runtime در Phase 4 است.
+- گراف‌های JSON قدیمی هنگام بازشدن به‌صورت in-memory به پین‌های Execution مجهز می‌شوند؛ تغییر فایل روی دیسک فقط با ذخیره صریح انجام می‌شود.
+
+## 29.5 پشته فناوری و مجوز
+
+ارزیابی NodeGraphQt و QTMonaco در شاخه آزمایشی جدا انجام شد. تا زمانی که adapter، مالکیت Graph/Undo، سازگاری Windows/Linux، چرخه عمر LSP و مجوزهای تمام وابستگی‌ها اثبات نشوند، این کتابخانه‌ها وارد Runtime نمی‌شوند. تصمیم فعلی PySide6 بومی و Renderer اختصاصی است. شرح تصمیم در `Docs/ADR/ADR-013-native-ui-stack.md` و قرارداد گراف در `Docs/ADR/ADR-014-blueprint-execution-data-pins-and-python-snapshots.md` ثبت شده است.
+
+## 29.6 Definition of Done
+
+Phase 3.1 فقط پس از عبور CI Windows و Ubuntu، تکمیل Manual Desktop Acceptance روی هر دو سیستم‌عامل، نبود باگ P0/P1 مربوط به داده/گراف/مرزبندی پروژه، همگامی مستندات و Merge PR هدف‌گیری‌شده به `main` پایان‌یافته اعلام می‌شود.

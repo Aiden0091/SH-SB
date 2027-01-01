@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import tempfile
 from collections.abc import Callable
@@ -19,6 +20,13 @@ class GraphValidationError(ValueError):
 class PinDirection(StrEnum):
     INPUT = "input"
     OUTPUT = "output"
+
+
+def pin_types_compatible(source_type: str, target_type: str) -> bool:
+    """Keep execution-flow pins isolated from wildcard/data pins."""
+    if source_type == "exec" or target_type == "exec":
+        return source_type == target_type == "exec"
+    return source_type == "any" or target_type == "any" or source_type == target_type
 
 
 @dataclass(slots=True)
@@ -38,6 +46,7 @@ class Node:
     inputs: list[Pin] = field(default_factory=list)
     outputs: list[Pin] = field(default_factory=list)
     group_id: str | None = None
+    metadata: dict[str, object] = field(default_factory=dict)
 
     @classmethod
     def create(
@@ -103,9 +112,39 @@ class Graph:
     groups: dict[str, NodeGroup] = field(default_factory=dict)
 
     def add_node(self, node: Node) -> None:
+        if not node.id.strip():
+            raise GraphValidationError("Node id cannot be empty")
+        if not node.name.strip():
+            raise GraphValidationError("Node name cannot be empty")
+        if not math.isfinite(node.x) or not math.isfinite(node.y):
+            raise GraphValidationError("Node coordinates must be finite numbers")
         if node.id in self.nodes:
             raise GraphValidationError(f"Duplicate node id: {node.id}")
+        self._validate_node_pins(node)
         self.nodes[node.id] = node
+
+    @staticmethod
+    def _validate_node_pins(node: Node) -> None:
+        pins = [*node.inputs, *node.outputs]
+        pin_ids = [pin.id for pin in pins]
+        if any(not pin_id.strip() for pin_id in pin_ids):
+            raise GraphValidationError(f"Node {node.id} has an empty pin id")
+        if len(pin_ids) != len(set(pin_ids)):
+            raise GraphValidationError(f"Node {node.id} has duplicate pin ids")
+        if any(not pin.name.strip() or not pin.data_type.strip() for pin in pins):
+            raise GraphValidationError(f"Node {node.id} has an invalid pin definition")
+        if any(pin.direction is not PinDirection.INPUT for pin in node.inputs):
+            raise GraphValidationError(f"Node {node.id} has an invalid input pin direction")
+        if any(pin.direction is not PinDirection.OUTPUT for pin in node.outputs):
+            raise GraphValidationError(f"Node {node.id} has an invalid output pin direction")
+        if not isinstance(node.metadata, dict):
+            raise GraphValidationError(f"Node {node.id} metadata must be an object")
+        try:
+            json.dumps(node.metadata, ensure_ascii=False, allow_nan=False)
+        except (TypeError, ValueError) as error:
+            raise GraphValidationError(
+                f"Node {node.id} metadata is not JSON serializable"
+            ) from error
 
     def remove_node(self, node_id: str) -> tuple[Node, list[Connection]]:
         if node_id not in self.nodes:
@@ -133,6 +172,8 @@ class Graph:
         return node, removed_connections
 
     def add_connection(self, edge: Connection) -> None:
+        if not edge.id.strip():
+            raise GraphValidationError("Connection id cannot be empty")
         if edge.id in self.connections:
             raise GraphValidationError(f"Duplicate connection id: {edge.id}")
 
@@ -151,11 +192,7 @@ class Graph:
             raise GraphValidationError("Connection target must be an input pin")
         if source.id == target.id:
             raise GraphValidationError("Self-connections are not supported")
-        if (
-            source_pin.data_type != "any"
-            and target_pin.data_type != "any"
-            and source_pin.data_type != target_pin.data_type
-        ):
+        if not pin_types_compatible(source_pin.data_type, target_pin.data_type):
             raise GraphValidationError(
                 f"Incompatible pin types: {source_pin.data_type} -> {target_pin.data_type}"
             )
@@ -181,6 +218,8 @@ class Graph:
         self.connections[edge.id] = edge
 
     def add_group(self, group: NodeGroup) -> None:
+        if not group.id.strip() or not group.name.strip():
+            raise GraphValidationError("Group id and name cannot be empty")
         if group.id in self.groups:
             raise GraphValidationError(f"Duplicate group id: {group.id}")
         if len(group.node_ids) < 2:
@@ -200,6 +239,20 @@ class Graph:
     def validate(self) -> list[str]:
         errors: list[str] = []
 
+        for node in self.nodes.values():
+            try:
+                self._validate_node_pins(node)
+            except GraphValidationError as error:
+                errors.append(str(error))
+            if not node.name.strip():
+                errors.append(f"Node {node.id} has an empty name")
+            if not math.isfinite(node.x) or not math.isfinite(node.y):
+                errors.append(f"Node {node.id} has non-finite coordinates")
+            try:
+                json.dumps(node.metadata, ensure_ascii=False, allow_nan=False)
+            except (TypeError, ValueError):
+                errors.append(f"Node {node.id} metadata is not JSON serializable")
+
         for edge in self.connections.values():
             try:
                 source = self.nodes[edge.source_node_id]
@@ -214,11 +267,7 @@ class Graph:
                 errors.append(f"Invalid source direction in connection {edge.id}")
             if target_pin.direction is not PinDirection.INPUT:
                 errors.append(f"Invalid target direction in connection {edge.id}")
-            if (
-                source_pin.data_type != "any"
-                and target_pin.data_type != "any"
-                and source_pin.data_type != target_pin.data_type
-            ):
+            if not pin_types_compatible(source_pin.data_type, target_pin.data_type):
                 errors.append(f"Incompatible types in connection {edge.id}")
 
         for group in self.groups.values():
@@ -256,6 +305,7 @@ class Graph:
                     "x": node.x,
                     "y": node.y,
                     "group_id": node.group_id,
+                    "metadata": node.metadata,
                     "inputs": [serialize_pin(pin) for pin in node.inputs],
                     "outputs": [serialize_pin(pin) for pin in node.outputs],
                 }
@@ -303,6 +353,9 @@ class Graph:
                 ]
 
             node_id = str(raw["id"])
+            raw_metadata = raw.get("metadata", {})
+            if not isinstance(raw_metadata, dict):
+                raise GraphValidationError(f"Node {node_id} metadata must be an object")
             expected_group_ids[node_id] = raw.get("group_id")
             graph.add_node(
                 Node(
@@ -312,6 +365,7 @@ class Graph:
                     y=float(raw.get("y", 0)),
                     inputs=deserialize_pins("inputs", PinDirection.INPUT),
                     outputs=deserialize_pins("outputs", PinDirection.OUTPUT),
+                    metadata=dict(raw_metadata),
                 )
             )
 
@@ -360,9 +414,22 @@ class CommandStack:
 
     def execute(self, operation: Callable[[Graph], None]) -> None:
         before = self.graph.to_dict()
-        operation(self.graph)
+        try:
+            operation(self.graph)
+        except Exception:
+            self._restore(before)
+            raise
+
+        if self.graph.to_dict() == before:
+            return
+
         self._undo.append(before)
         self._undo = self._undo[-self.limit :]
+        self._redo.clear()
+
+    def clear(self) -> None:
+        """Clear history after an external source-of-truth refresh."""
+        self._undo.clear()
         self._redo.clear()
 
     def undo(self) -> bool:
