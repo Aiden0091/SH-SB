@@ -33,6 +33,17 @@ class ThemeManager:
             QScrollBar::handle:vertical { background:#435367; min-height:25px; border-radius:4px; }
             QScrollBar:horizontal { background:#1b222c; height:10px; margin:0; }
             QScrollBar::handle:horizontal { background:#435367; min-width:25px; border-radius:4px; }
+            QFrame#welcome_page { background:#171b22; }
+            QLabel#welcome_title { font-size:42pt; font-weight:750; color:#f3f6fb; }
+            QLabel#welcome_subtitle { font-size:15pt; color:#8fa8c1; }
+            QLabel#welcome_description { color:#9eacbd; font-size:10pt; max-width:360px; }
+            QFrame#welcome_recent_panel { background:#202833; border:1px solid #354456; border-radius:12px; }
+            QLabel#welcome_section_title { color:#e7edf5; font-size:12pt; font-weight:650; }
+            QLabel#welcome_muted { color:#8091a4; padding:6px; }
+            QPushButton { text-align:left; background:#263343; border:1px solid #3a4a5e; border-radius:7px; padding:9px 14px; }
+            QPushButton:hover { background:#30465d; border-color:#5b84aa; }
+            QPushButton#welcome_primary_action { background:#226b8a; border-color:#347f9e; color:#ffffff; font-weight:650; }
+            QPushButton#welcome_primary_action:hover { background:#2c7d9e; }
         """,
         "light": """
             QWidget { background:#f2f5f9; color:#253244; font-size:9pt; }
@@ -62,6 +73,17 @@ class ThemeManager:
             QScrollBar::handle:vertical { background:#b7c5d4; min-height:25px; border-radius:4px; }
             QScrollBar:horizontal { background:#edf1f5; height:10px; margin:0; }
             QScrollBar::handle:horizontal { background:#b7c5d4; min-width:25px; border-radius:4px; }
+            QFrame#welcome_page { background:#f8fafc; }
+            QLabel#welcome_title { font-size:42pt; font-weight:750; color:#1f3247; }
+            QLabel#welcome_subtitle { font-size:15pt; color:#52718d; }
+            QLabel#welcome_description { color:#66788e; font-size:10pt; max-width:360px; }
+            QFrame#welcome_recent_panel { background:#ffffff; border:1px solid #d5dee8; border-radius:12px; }
+            QLabel#welcome_section_title { color:#273c52; font-size:12pt; font-weight:650; }
+            QLabel#welcome_muted { color:#8391a2; padding:6px; }
+            QPushButton { text-align:left; background:#edf2f7; border:1px solid #d4dee9; border-radius:7px; padding:9px 14px; }
+            QPushButton:hover { background:#e0eaf3; border-color:#a8bfd4; }
+            QPushButton#welcome_primary_action { background:#287ca0; border-color:#287ca0; color:#ffffff; font-weight:650; }
+            QPushButton#welcome_primary_action:hover { background:#226b8a; }
         """,
     }
 
