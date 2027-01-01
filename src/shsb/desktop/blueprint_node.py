@@ -199,7 +199,7 @@ class BlueprintNodeItem(QGraphicsRectItem):
             label_color = "#dce6f1"
             label_bold = False
         else:
-            label = f"{pin.name}  ·  {pin.data_type}"
+            label = f"{pin.name} : {pin.data_type}"
             label_position = QPointF(NODE_WIDTH - LABEL_WIDTH - 14, position.y() - 9)
             label_width = LABEL_WIDTH
             label_color = "#dce6f1"
