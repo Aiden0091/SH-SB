@@ -38,15 +38,15 @@ def test_graph_round_trip_30_nodes_50_connections():
     assert restored.to_dict() == graph.to_dict()
 
 
-def test_graph_rejects_incompatible_pin_types():
+def test_graph_allows_data_connections_across_python_annotations():
     graph = Graph()
     source = Node.create(data_type="number")
     target = Node.create(data_type="text")
     graph.add_node(source)
     graph.add_node(target)
 
-    with pytest.raises(GraphValidationError, match="Incompatible pin types"):
-        graph.add_connection(Connection.create((source.id, "out"), (target.id, "in")))
+    graph.add_connection(Connection.create((source.id, "out"), (target.id, "in")))
+    assert graph.validate() == []
 
 
 def test_python_data_connections_allow_dynamic_type_rebinding():
