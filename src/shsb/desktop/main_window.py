@@ -321,6 +321,7 @@ class MainWindow(QMainWindow):
     def _update_workspace_chrome(self, _index: int = -1) -> None:
         """Give Welcome the full workspace area, then restore editor panel visibility."""
         showing_welcome = self.workspace.currentWidget() is self.welcome_page
+        self.workspace.tabBar().setVisible(not showing_welcome)
         if showing_welcome:
             if self._welcome_dock_visibility is None:
                 self._welcome_dock_visibility = {
