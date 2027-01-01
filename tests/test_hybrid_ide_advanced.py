@@ -397,7 +397,11 @@ def test_external_function_signature_refresh_updates_callable_pins(qapp, tmp_pat
     assert session.refresh_from_source(source.read_text(encoding="utf-8"))
 
     refreshed = session.graph.nodes[reference.id]
-    assert [pin.name for pin in refreshed.inputs if pin.data_type != "exec"] == ["left", "right", "scale"]
+    assert [pin.name for pin in refreshed.inputs if pin.data_type != "exec"] == [
+        "left",
+        "right",
+        "scale",
+    ]
     assert refreshed.metadata["parameters"] == ["left", "right", "scale"]
     assert refreshed.metadata["signature"] == "multiply(left: float, right: int=2, scale: int=1)"
 
