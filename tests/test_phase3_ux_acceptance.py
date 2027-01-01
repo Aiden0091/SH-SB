@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-
 import pytest
 from PySide6.QtCore import QSettings, Qt
 
@@ -151,7 +150,7 @@ def test_python_snapshot_import_rejects_untrusted_non_snapshot_file():
 def test_main_window_opens_python_snapshot_as_blueprint_without_execution(qapp, tmp_path):
     window = MainWindow()
     scene = CanvasScene()
-    node = scene.add_node(name="From snapshot", data_type="str")
+    scene.add_node(name="From snapshot", data_type="str")
     snapshot_path = tmp_path / "backup.py"
     snapshot_path.write_text(graph_to_python_snapshot(scene.graph), encoding="utf-8")
 
