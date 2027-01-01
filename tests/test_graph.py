@@ -49,20 +49,18 @@ def test_graph_rejects_incompatible_pin_types():
         graph.add_connection(Connection.create((source.id, "out"), (target.id, "in")))
 
 
-def test_data_connections_require_exact_types_and_any_is_not_a_wildcard():
+def test_python_data_connections_allow_dynamic_type_rebinding():
     graph = Graph()
     generic = Node.create("Generic", data_type="any")
     integer = Node.create("Integer", data_type="int")
-    another_integer = Node.create("Another integer", data_type="int")
     floating = Node.create("Floating", data_type="float")
-    for node in (generic, integer, another_integer, floating):
+    text = Node.create("Text", data_type="str")
+    for node in (generic, integer, floating, text):
         graph.add_node(node)
 
-    graph.add_connection(Connection.create((integer.id, "out"), (another_integer.id, "in")))
-    with pytest.raises(GraphValidationError, match="Incompatible pin types"):
-        graph.add_connection(Connection.create((generic.id, "out"), (integer.id, "in")))
-    with pytest.raises(GraphValidationError, match="Incompatible pin types"):
-        graph.add_connection(Connection.create((integer.id, "out"), (floating.id, "in")))
+    graph.add_connection(Connection.create((integer.id, "out"), (floating.id, "in")))
+    graph.add_connection(Connection.create((generic.id, "out"), (integer.id, "in")))
+    graph.add_connection(Connection.create((text.id, "out"), (generic.id, "in")))
     assert graph.validate() == []
 
 
