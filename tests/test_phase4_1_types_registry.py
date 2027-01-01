@@ -47,6 +47,26 @@ def test_builtin_registry_registers_stable_versioned_definitions():
     assert registry.resolve("shsb.io.print", 1).display_name == "Print"
 
 
+def test_node_definition_and_registry_round_trip_without_serializing_handlers():
+    registry = create_builtin_registry()
+
+    payload = registry.to_dict()
+    restored = NodeRegistry.from_dict(payload)
+
+    assert restored.to_dict() == payload
+    assert restored.resolve("shsb.io.print", 1).lowering_key == "print"
+    assert "handler" not in str(payload).lower()
+
+
+def test_node_registry_rejects_unknown_schema_version():
+    registry = create_builtin_registry()
+    payload = registry.to_dict()
+    payload["registry_schema_version"] = 999
+
+    with pytest.raises(NodeDefinitionError, match="Unsupported Node Registry schema"):
+        NodeRegistry.from_dict(payload)
+
+
 def test_registry_rejects_duplicate_and_unsupported_versions():
     registry = create_builtin_registry()
     definition = registry.resolve("shsb.flow.start")
