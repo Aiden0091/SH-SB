@@ -111,9 +111,7 @@ class TypeDescriptor:
                 name=payload.get("name"),
                 arguments=arguments,
                 return_type=(
-                    cls.from_dict(return_type_payload)
-                    if return_type_payload is not None
-                    else None
+                    cls.from_dict(return_type_payload) if return_type_payload is not None else None
                 ),
             )
         except (KeyError, TypeError, ValueError) as error:
