@@ -114,6 +114,22 @@ def test_welcome_is_full_workspace_and_restores_editor_panels(qapp):
     window.close()
 
 
+def test_closing_from_welcome_preserves_editor_dock_layout(qapp):
+    window = MainWindow()
+    window.new_blueprint()
+    for dock in window._workspace_docks():
+        dock.show()
+
+    window.workspace.setCurrentWidget(window.welcome_page)
+    window.close()
+
+    restored = MainWindow()
+    restored.new_blueprint()
+    assert all(not dock.isHidden() for dock in restored._workspace_docks())
+    assert not restored.main_toolbar.isHidden()
+    restored.close()
+
+
 def test_welcome_page_persists_recent_projects(qapp, tmp_path, monkeypatch):
     settings = QSettings(str(tmp_path / "welcome.ini"), QSettings.Format.IniFormat)
     monkeypatch.setattr(WelcomePage, "_settings", staticmethod(lambda: settings))
