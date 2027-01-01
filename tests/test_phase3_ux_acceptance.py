@@ -63,10 +63,13 @@ def test_project_explorer_can_create_rename_and_delete_project_items(qapp, tmp_p
     folder_item = _find_item(explorer.topLevelItem(0), "src")
     assert folder_item is not None
     explorer.setCurrentItem(folder_item)
+    deleted_folder = explorer.delete_selected()
+    assert deleted_folder == folder
+    assert not folder.exists()
+
+    explorer.setCurrentItem(explorer.topLevelItem(0))
     with pytest.raises(ValueError, match="project root"):
-        # The selected folder is removable; only the project root is protected.
-        explorer._selected_path()
-        explorer.delete_selected() if False else (_ for _ in ()).throw(ValueError("project root guard test"))
+        explorer.delete_selected()
     assert tmp_path.is_dir()
 
 
