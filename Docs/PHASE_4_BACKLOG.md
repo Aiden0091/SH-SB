@@ -6,6 +6,28 @@
 
 Tasks are ordered by dependency. A task is complete only when its acceptance checks pass.
 
+## Phase 4.1 implementation status
+
+This status reflects the current engineering branch and is intentionally separate from the full Phase 4 Definition of Done.
+
+| ID | Status | Evidence / remaining boundary |
+|---|---|---|
+| P4-001 | In review | Specification and ADR-015…018 are proposed; explicit architecture acceptance remains a review gate. |
+| P4-002 | Implemented | Versioned Node/Pin Definition dataclasses, validation and JSON schema serialization. |
+| P4-003 | Implemented | Registry duplicate/version checks, latest lookup and declarative registry serialization. |
+| P4-004 | Implemented | Recursive Type Descriptor model for atoms, generics, unions, callables, symbols and opaque types. |
+| P4-005 | Implemented | Stable diagnostic codes, severity, source IDs, remediation and deterministic ordering. |
+| P4-006 | Partial (P4.1 slice) | Linear Start→Effect→End semantics, explicit fan-in/fan-out rejection and cycle detection. Structured Join/Branch/Loop semantics remain later work. |
+| P4-007 | Implemented (initial) | Qt-independent Graph semantic validator for definitions, pin contracts, entry/terminator, required inputs, reachability and cycles. |
+| P4-008 | Implemented (initial) | Versioned Module/Block/Function/Symbol/Parameter plus Literal/Print IR and source origins. |
+| P4-009 | Implemented (initial) | IR structural validation and deterministic JSON serializer/deserializer. |
+| P4-010 | Implemented (vertical slice) | Deterministic Graph→IR for Start→Print*→End with Literal data sources. Other expressions/effects are intentionally unsupported. |
+| P4-011 | Implemented (model) | Lexical module/function scopes, shadowing, deterministic symbols and unresolved-name errors; Graph-node binding is extended in P4.2. |
+| P4-012 | Pending | Re-estimate after Windows/Linux CI and user review of the Graph→IR contract. |
+
+This is not the complete P4.1 backlog exit by itself: unresolved decisions around joins, effect-node data outputs and loop-carried values must be closed before P4.2 expands the Node catalog.
+
+
 ## Milestone P4.1 — Contracts, Node Registry and IR
 
 **Exit gate:** executable semantics and a serializable, validated IR exist. Do not start source generation or worker execution before this gate.
