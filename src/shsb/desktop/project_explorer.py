@@ -157,7 +157,6 @@ class ProjectExplorer(QTreeWidget):
             "python_file",
             "file",
             "function",
-            "class",
         }:
             return None
         mime = QMimeData()
