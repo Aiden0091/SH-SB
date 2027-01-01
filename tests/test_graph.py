@@ -58,9 +58,7 @@ def test_data_connections_require_exact_types_and_any_is_not_a_wildcard():
     for node in (generic, integer, another_integer, floating):
         graph.add_node(node)
 
-    graph.add_connection(
-        Connection.create((integer.id, "out"), (another_integer.id, "in"))
-    )
+    graph.add_connection(Connection.create((integer.id, "out"), (another_integer.id, "in")))
     with pytest.raises(GraphValidationError, match="Incompatible pin types"):
         graph.add_connection(Connection.create((generic.id, "out"), (integer.id, "in")))
     with pytest.raises(GraphValidationError, match="Incompatible pin types"):
