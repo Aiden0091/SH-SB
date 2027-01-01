@@ -154,7 +154,7 @@ def test_graph_rejects_non_object_node_metadata():
     graph = Graph()
     node = Node.create("Metadata")
     payload = graph.to_dict()
-    payload["nodes"] = [node.__dict__] if hasattr(node, "__dict__") else [
+    payload["nodes"] = [
         {
             "id": node.id,
             "name": node.name,
