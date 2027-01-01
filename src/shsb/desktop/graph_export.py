@@ -5,7 +5,7 @@ from __future__ import annotations
 import ast
 import json
 
-from shsb.core.graph import Graph, GraphValidationError
+from shsb.core.graph import Graph
 
 
 SNAPSHOT_MARKER = "SH-SB Blueprint snapshot."
@@ -77,5 +77,5 @@ def graph_from_python_snapshot(source: str) -> Graph:
             raise ValueError("Snapshot GRAPH_SPEC must contain a JSON string.")
         payload = json.loads(serialized)
         return Graph.from_dict(payload)
-    except (ValueError, TypeError, json.JSONDecodeError, GraphValidationError) as error:
+    except (ValueError, TypeError, json.JSONDecodeError) as error:
         raise ValueError(f"Unable to restore Blueprint from Python snapshot: {error}") from error
