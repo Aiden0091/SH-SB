@@ -95,6 +95,16 @@ def test_node_factory_persists_definition_identity_and_pin_contract():
     assert definition.validate_instance(node) == []
 
 
+def test_effect_and_terminator_require_execution_inputs():
+    registry = create_builtin_registry()
+
+    print_definition = registry.resolve("shsb.io.print")
+    end_definition = registry.resolve("shsb.flow.end")
+
+    assert print_definition.input_pins[0].required is True
+    assert end_definition.input_pins[0].required is True
+
+
 def test_literal_node_requires_json_value_config():
     registry = create_builtin_registry()
     literal = registry.resolve("shsb.value.literal")
