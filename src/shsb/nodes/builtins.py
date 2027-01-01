@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from shsb.core.graph import PinDirection
-from shsb.ir.types import ANY, STR
+from shsb.ir.types import ANY
 from shsb.nodes.definitions import (
     NodeDefinition,
     NodeSemantics,
@@ -13,21 +13,21 @@ from shsb.nodes.definitions import (
 from shsb.nodes.registry import NodeRegistry
 
 
-def __execution_input(pin_id: str, name: str) -> PinDefinition:
+def _execution_input(pin_id: str, name: str) -> PinDefinition:
     return PinDefinition(pin_id, name, PinDirection.INPUT, PinFamily.EXECUTION)
 
 
-def __execution_output(pin_id: str, name: str) -> PinDefinition:
+def _execution_output(pin_id: str, name: str) -> PinDefinition:
     return PinDefinition(pin_id, name, PinDirection.OUTPUT, PinFamily.EXECUTION)
 
 
-def __data_input(pin_id: str, name: str, *, required: bool = True) -> PinDefinition:
+def _data_input(pin_id: str, name: str, *, required: bool = True) -> PinDefinition:
     return PinDefinition(
         pin_id, name, PinDirection.INPUT, PinFamily.DATA, ANY, required=required
     )
 
 
-def __data_output(
+def _data_output(
     pin_id: str,
     name: str,
     descriptor=ANY,
