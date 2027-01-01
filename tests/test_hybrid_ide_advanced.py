@@ -2,10 +2,9 @@ from __future__ import annotations
 
 import ast
 import json
-
-import pytest
 from pathlib import Path
 
+import pytest
 from PySide6.QtCore import QPointF, Qt
 from PySide6.QtGui import QDropEvent
 from PySide6.QtTest import QTest
@@ -343,7 +342,8 @@ def test_source_refresh_preserves_user_nodes_and_valid_connections(qapp, tmp_pat
     source.write_text("def main(value: int):\n    return value\n", encoding="utf-8")
     session = HybridDocumentSession(tmp_path, source)
     definition = next(
-        node for node in session.graph.nodes.values()
+        node
+        for node in session.graph.nodes.values()
         if node.metadata.get("kind") == "function_definition"
     )
     value = Node.create("User value", 120, 300, "any")
@@ -366,7 +366,8 @@ def test_source_refresh_drops_connection_when_parameter_identity_changes(qapp, t
     source.write_text("def main(left: int):\n    return left\n", encoding="utf-8")
     session = HybridDocumentSession(tmp_path, source)
     definition = next(
-        node for node in session.graph.nodes.values()
+        node
+        for node in session.graph.nodes.values()
         if node.metadata.get("kind") == "function_definition"
     )
     value = Node.create("User value", 120, 300, "any")
@@ -403,9 +404,7 @@ def test_external_function_signature_refresh_updates_callable_pins(qapp, tmp_pat
 
 def test_blueprint_generation_preserves_crlf_and_python_parameter_kinds(qapp, tmp_path):
     source, _target = make_project(tmp_path)
-    source.write_bytes(
-        b"# preserve this CRLF file\r\ndef main():\r\n    return None\r\n"
-    )
+    source.write_bytes(b"# preserve this CRLF file\r\ndef main():\r\n    return None\r\n")
     target = tmp_path / "src" / "lib" / "variadic.py"
     target.write_text(
         "def render(path: str, /, mode: str = 'w', *parts: int, "
@@ -476,9 +475,7 @@ def test_code_editor_save_preserves_windows_line_endings(qapp, tmp_path):
     editor.close()
 
 
-def test_closing_modified_document_saves_source_and_refreshes_sidecar(
-    qapp, tmp_path, monkeypatch
-):
+def test_closing_modified_document_saves_source_and_refreshes_sidecar(qapp, tmp_path, monkeypatch):
     source, _target = make_project(tmp_path)
     window = MainWindow()
     window.open_source_file(source)

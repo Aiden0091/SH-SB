@@ -424,9 +424,7 @@ class CanvasScene(QGraphicsScene):
             raise GraphValidationError(f"Unknown node: {node_id}")
         if self.graph.nodes[node_id].name == normalized:
             return
-        self.commands.execute(
-            lambda graph: setattr(graph.nodes[node_id], "name", normalized)
-        )
+        self.commands.execute(lambda graph: setattr(graph.nodes[node_id], "name", normalized))
         self.rebuild()
         self.graphChanged.emit()
 

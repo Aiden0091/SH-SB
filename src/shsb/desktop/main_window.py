@@ -484,9 +484,7 @@ class MainWindow(QMainWindow):
             except (OSError, ValueError) as error:
                 QMessageBox.critical(self, "Blueprint save failed", str(error))
             return
-        path, _ = QFileDialog.getSaveFileName(
-            self, "Save Graph", "", "SH-SB Graph (*.json)"
-        )
+        path, _ = QFileDialog.getSaveFileName(self, "Save Graph", "", "SH-SB Graph (*.json)")
         if path:
             try:
                 GraphStore.save(view.canvas_scene.graph, Path(path))

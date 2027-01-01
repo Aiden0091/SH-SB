@@ -43,7 +43,10 @@ def test_node_inspector_tracks_and_renames_selected_node(qapp):
     inspector = NodeInspector()
     node = Node.create("Before")
     renamed = []
-    inspector.on_name_changed = lambda item, name: (setattr(item, "name", name), renamed.append(name))
+    inspector.on_name_changed = lambda item, name: (
+        setattr(item, "name", name),
+        renamed.append(name),
+    )
     inspector.inspect(node)
     assert inspector.name_edit.isEnabled()
     assert inspector.inputs.text() == "Input: any"

@@ -138,7 +138,6 @@ def _argument_details(
     return names, defaults, ", ".join(parts)
 
 
-
 class HybridDocumentSession:
     """A single file shared by code and graph views.
 
@@ -190,7 +189,8 @@ class HybridDocumentSession:
             and node.metadata.get("symbol_key")
         }
         retained_nodes = [
-            node for node in current_nodes.values()
+            node
+            for node in current_nodes.values()
             if node.metadata.get("kind") not in {"module", "function_definition"}
         ]
         warnings: list[str] = []
@@ -209,7 +209,9 @@ class HybridDocumentSession:
                 relative_path = reference.metadata.get("source_path")
                 symbol = reference.metadata.get("symbol")
                 if not isinstance(relative_path, str) or not isinstance(symbol, str):
-                    warnings.append(f"Function reference {reference.name!r} has incomplete identity")
+                    warnings.append(
+                        f"Function reference {reference.name!r} has incomplete identity"
+                    )
                     continue
                 target_path = (self.project_root / relative_path).resolve()
                 try:
@@ -221,7 +223,8 @@ class HybridDocumentSession:
                     continue
                 definition = next(
                     (
-                        item for item in target_tree.body
+                        item
+                        for item in target_tree.body
                         if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef))
                         and item.name == symbol
                     ),
@@ -244,9 +247,7 @@ class HybridDocumentSession:
                 return_type = (
                     ast.unparse(definition.returns) if definition.returns is not None else "any"
                 )
-                reference.outputs = [
-                    Pin("return", "Return", PinDirection.OUTPUT, return_type)
-                ]
+                reference.outputs = [Pin("return", "Return", PinDirection.OUTPUT, return_type)]
                 reference.metadata.update(
                     {
                         "import_path": module_import_path(self.project_root, target_path),
@@ -256,9 +257,7 @@ class HybridDocumentSession:
                         "signature": symbol + "(" + signature + ")",
                         "is_async": isinstance(definition, ast.AsyncFunctionDef),
                         "return_type": return_type,
-                        "source_hash": hashlib.sha256(
-                            target_path.read_bytes()
-                        ).hexdigest(),
+                        "source_hash": hashlib.sha256(target_path.read_bytes()).hexdigest(),
                     }
                 )
         nodes: dict[str, Node] = {}
@@ -350,10 +349,17 @@ class HybridDocumentSession:
                     f"Removed connection {edge_id[:8]}: connected parameter identity changed"
                 )
                 continue
-            if source_pin.direction is not PinDirection.OUTPUT or target_pin.direction is not PinDirection.INPUT:
+            if (
+                source_pin.direction is not PinDirection.OUTPUT
+                or target_pin.direction is not PinDirection.INPUT
+            ):
                 warnings.append(f"Removed connection {edge_id[:8]}: pin directions changed")
                 continue
-            if source_pin.data_type != "any" and target_pin.data_type != "any" and source_pin.data_type != target_pin.data_type:
+            if (
+                source_pin.data_type != "any"
+                and target_pin.data_type != "any"
+                and source_pin.data_type != target_pin.data_type
+            ):
                 warnings.append(f"Removed connection {edge_id[:8]}: pin types are incompatible")
                 continue
             connections[edge_id] = copy.deepcopy(edge)
@@ -383,7 +389,9 @@ class HybridDocumentSession:
             raise ValueError(f"Referenced project file does not exist: {target}")
         if not target.is_relative_to(self.project_root):
             raise ValueError("Referenced file must be inside the current project")
-        import_path = module_import_path(self.project_root, target) if target.suffix == ".py" else None
+        import_path = (
+            module_import_path(self.project_root, target) if target.suffix == ".py" else None
+        )
         node_type = "module" if target.suffix == ".py" else "asset"
         node = Node.create(target.name, x, y, node_type)
         node.metadata = {
@@ -425,9 +433,7 @@ class HybridDocumentSession:
             )
             for index, spec in enumerate(parameter_specs)
         ]
-        return_type = (
-            ast.unparse(definition.returns) if definition.returns is not None else "any"
-        )
+        return_type = ast.unparse(definition.returns) if definition.returns is not None else "any"
         node.outputs = [Pin("return", "Return", PinDirection.OUTPUT, return_type)]
         node.metadata = {
             "kind": "function_reference",
@@ -633,9 +639,7 @@ class HybridDocumentSession:
                 if missing
                 else "# Call " + symbol
             )
-            calls.append(
-                "result_" + node.id[:8] + " = " + alias + "(" + ", ".join(call_args) + ")"
-            )
+            calls.append("result_" + node.id[:8] + " = " + alias + "(" + ", ".join(call_args) + ")")
 
         block_lines = [START_MARKER]
         block_lines.extend(sorted(imports))

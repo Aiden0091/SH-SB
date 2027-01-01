@@ -211,6 +211,7 @@ def test_canvas_rubber_band_selects_multiple_nodes(qapp):
     assert {first.id, second.id}.issubset(selected_ids)
     view.close()
 
+
 def test_node_rename_is_undoable_and_redoable(qapp):
     scene = CanvasScene()
     node = scene.add_node(QPointF(120, 80), "Before")
