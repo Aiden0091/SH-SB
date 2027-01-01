@@ -21,7 +21,7 @@ from shsb.core.graph import GraphStore
 from shsb.desktop.canvas import CanvasScene, CanvasView, NodePalette
 from shsb.desktop.code_editor import CodeEditor
 from shsb.desktop.document_session import HybridDocumentSession
-from shsb.desktop.graph_export import graph_to_python_snapshot
+from shsb.desktop.graph_export import graph_from_python_snapshot, graph_to_python_snapshot
 from shsb.desktop.node_inspector import NodeInspector
 from shsb.desktop.project_explorer import ProjectExplorer
 from shsb.desktop.theme import ThemeManager
@@ -316,7 +316,10 @@ class MainWindow(QMainWindow):
     def open_graph_path(self, path):
         try:
             graph_path = Path(path).expanduser().resolve()
-            graph = GraphStore.load(graph_path)
+            if graph_path.suffix.lower() == ".py":
+                graph = graph_from_python_snapshot(graph_path.read_text(encoding="utf-8"))
+            else:
+                graph = GraphStore.load(graph_path)
             view = CanvasView(CanvasScene(graph), self.workspace)
             index = self.workspace.addTab(view, graph_path.name + " • Blueprint")
             self.workspace.setCurrentIndex(index)
@@ -343,6 +346,17 @@ class MainWindow(QMainWindow):
 
     def open_source_file(self, path: Path):
         path = path.resolve()
+        if path.suffix.lower() == ".py":
+            try:
+                snapshot_graph = graph_from_python_snapshot(path.read_text(encoding="utf-8"))
+            except (OSError, UnicodeError, ValueError):
+                snapshot_graph = None
+            if snapshot_graph is not None:
+                view = CanvasView(CanvasScene(snapshot_graph), self.workspace)
+                index = self.workspace.addTab(view, path.name + " • Blueprint")
+                self.workspace.setCurrentIndex(index)
+                self.console.appendPlainText("Opened Python Blueprint snapshot: " + str(path))
+                return
         if path.suffix == ".json":
             try:
                 graph = GraphStore.load(path)
