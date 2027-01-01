@@ -150,6 +150,9 @@ class NodeItem(QGraphicsRectItem):
         return result
 
 
+from shsb.desktop.blueprint_node import BlueprintNodeItem as NodeItem
+
+
 class NodePalette(QListWidget):
     """Draggable palette of initial, typed node templates."""
 
@@ -357,6 +360,7 @@ class CanvasScene(QGraphicsScene):
             "str": "#55c6a4",
             "bool": "#e7ad52",
             "any": "#8aa6c8",
+            "exec": "#e5edf7",
         }
         item = ConnectionGraphicItem(edge, colors.get(pin.data_type, "#8aa6c8"))
         self.addItem(item)
@@ -383,6 +387,8 @@ class CanvasScene(QGraphicsScene):
             raise GraphValidationError(f"Unsupported node data type: {data_type}")
         point = position or QPointF(0, 0)
         node = Node.create(name, point.x(), point.y(), data_type)
+        node.inputs.insert(0, Pin("exec_in", "Exec In", PinDirection.INPUT, "exec"))
+        node.outputs.insert(0, Pin("exec_out", "Exec Out", PinDirection.OUTPUT, "exec"))
         self.commands.execute(lambda graph: graph.add_node(node))
         self.rebuild()
         self.graphChanged.emit()
@@ -603,11 +609,17 @@ class CanvasView(QGraphicsView):
             node = Node.create(symbol + "  •  " + path.name, position.x(), position.y(), "callable")
             args = payload.get("args", [])
             node.inputs = [
-                Pin("arg_" + str(i), name, PinDirection.INPUT, "any") for i, name in enumerate(args)
+                Pin("exec_in", "Exec In", PinDirection.INPUT, "exec"),
+                *[Pin("arg_" + str(i), name, PinDirection.INPUT, "any") for i, name in enumerate(args)],
             ]
-            node.outputs = [Pin("return", "Return", PinDirection.OUTPUT, "any")]
+            node.outputs = [
+                Pin("exec_out", "Exec Out", PinDirection.OUTPUT, "exec"),
+                Pin("return", "Return", PinDirection.OUTPUT, "any"),
+            ]
         else:
             node = Node.create(path.name, position.x(), position.y(), "module")
+            node.inputs.insert(0, Pin("exec_in", "Exec In", PinDirection.INPUT, "exec"))
+            node.outputs.insert(0, Pin("exec_out", "Exec Out", PinDirection.OUTPUT, "exec"))
         node.metadata = {"kind": "unbound_reference", "source_path": str(path)}
         self.canvas_scene.commands.execute(lambda graph: graph.add_node(node))
         self.canvas_scene.rebuild()
