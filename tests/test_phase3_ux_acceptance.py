@@ -130,6 +130,21 @@ def test_closing_from_welcome_preserves_editor_dock_layout(qapp):
     restored.close()
 
 
+def test_legacy_hidden_dock_layout_is_migrated_to_visible_editor_defaults(qapp, tmp_path):
+    settings = QSettings(str(tmp_path / "legacy-layout.ini"), QSettings.Format.IniFormat)
+    settings.setValue("window/layout_version", 1)
+    settings.setValue("window/state", b"legacy-hidden-dock-state")
+
+    window = MainWindow(settings=settings)
+    window.new_blueprint()
+
+    assert settings.value("window/layout_version", type=int) == MainWindow.WINDOW_LAYOUT_VERSION
+    assert settings.value("window/state") is not None
+    assert all(not dock.isHidden() for dock in window._workspace_docks())
+    assert not window.main_toolbar.isHidden()
+    window.close()
+
+
 def test_welcome_page_persists_recent_projects(qapp, tmp_path, monkeypatch):
     settings = QSettings(str(tmp_path / "welcome.ini"), QSettings.Format.IniFormat)
     monkeypatch.setattr(WelcomePage, "_settings", staticmethod(lambda: settings))
