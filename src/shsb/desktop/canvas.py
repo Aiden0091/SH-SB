@@ -533,7 +533,10 @@ class CanvasView(QGraphicsView):
             args = payload.get("args", [])
             node.inputs = [
                 Pin("exec_in", "Exec In", PinDirection.INPUT, "exec"),
-                *[Pin("arg_" + str(i), name, PinDirection.INPUT, "any") for i, name in enumerate(args)],
+                *[
+                    Pin("arg_" + str(i), name, PinDirection.INPUT, "any")
+                    for i, name in enumerate(args)
+                ],
             ]
             node.outputs = [
                 Pin("exec_out", "Exec Out", PinDirection.OUTPUT, "exec"),
