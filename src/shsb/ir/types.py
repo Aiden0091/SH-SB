@@ -70,10 +70,10 @@ class TypeDescriptor:
     def union(cls, *members: TypeDescriptor) -> TypeDescriptor:
         flattened: list[TypeDescriptor] = []
         for member in members:
-            if member.kind is TypeKind.UNION:
-                flattened.extend(member.arguments)
-            elif member not in flattened:
-                flattened.append(member)
+            candidates = member.arguments if member.kind is TypeKind.UNION else (member,)
+            for candidate in candidates:
+                if candidate not in flattened:
+                    flattened.append(candidate)
         if len(flattened) == 1:
             return flattened[0]
         return cls(TypeKind.UNION, arguments=tuple(flattened))
