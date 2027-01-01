@@ -181,7 +181,8 @@ class HybridDocumentSession:
 
         # Work with detached objects so parsing/reconciliation cannot partially
         # mutate the last valid graph when a source refresh fails.
-        current_nodes = copy.deepcopy(self.graph.nodes)
+        previous_nodes = copy.deepcopy(self.graph.nodes)
+        current_nodes = copy.deepcopy(previous_nodes)
         existing = {
             node.metadata.get("symbol_key"): node
             for node in current_nodes.values()
@@ -336,8 +337,8 @@ class HybridDocumentSession:
             try:
                 source_pin = source_node.pin(edge.source_pin_id)
                 target_pin = target_node.pin(edge.target_pin_id)
-                previous_source_pin = current_nodes[edge.source_node_id].pin(edge.source_pin_id)
-                previous_target_pin = current_nodes[edge.target_node_id].pin(edge.target_pin_id)
+                previous_source_pin = previous_nodes[edge.source_node_id].pin(edge.source_pin_id)
+                previous_target_pin = previous_nodes[edge.target_node_id].pin(edge.target_pin_id)
             except (KeyError, ValueError):
                 warnings.append(f"Removed connection {edge_id[:8]}: endpoint pin no longer exists")
                 continue

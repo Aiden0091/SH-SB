@@ -384,6 +384,17 @@ class MainWindow(QMainWindow):
         self.sessions.pop(key, None)
         self.statusBar().showMessage("Closed document: " + editor.path.name, 2500)
 
+    def _persist_session_graph(self, session):
+        """Persist one shared Blueprint sidecar and report failures to the user."""
+        try:
+            session.save_graph()
+        except (OSError, ValueError) as error:
+            message = f"Could not save Blueprint sidecar for {session.source_path}: {error}"
+            self.statusBar().showMessage(message, 7000)
+            self.console.appendPlainText(message)
+            return False
+        return True
+
     def _sync_code_to_graph(self, session, editor, graph_view):
         source = editor.editor.toPlainText()
         if session.refresh_from_source(source):

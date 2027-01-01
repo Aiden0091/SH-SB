@@ -18,6 +18,7 @@ from PySide6.QtGui import (
     QPainter,
     QSyntaxHighlighter,
     QTextCharFormat,
+    QTextEdit,
     QTextFormat,
 )
 from PySide6.QtWidgets import QCompleter, QPlainTextEdit, QVBoxLayout, QWidget
@@ -144,7 +145,7 @@ class PythonTextEdit(QPlainTextEdit):
     def highlight_current_line(self):
         selections = []
         if not self.isReadOnly():
-            selection = QPlainTextEdit.ExtraSelection()
+            selection = QTextEdit.ExtraSelection()
             selection.format.setBackground(QColor("#263242"))
             selection.format.setProperty(QTextFormat.Property.FullWidthSelection, True)
             selection.cursor = self.textCursor()
