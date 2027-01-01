@@ -6,19 +6,26 @@ data science and machine-learning workflows.
 
 ## Current scope
 
-- Cross-platform Qt desktop shell for Windows and Linux.
-- Workspace tabs with a shared graph-canvas editor.
-- Typed graph nodes, pins and connections with validation.
+- Cross-platform PySide6 desktop shell for Windows and Linux.
+- Welcome page with recent projects, project actions and a multi-document workspace.
+- Movable, floatable and closable docks with persistent window layout.
+- Project Explorer with AST symbol indexing and basic file/folder operations.
+- Paired Code / Blueprint tabs for Python project files.
+- Blueprint nodes with separate execution-flow and typed data pins.
+- Safe cross-file top-level function references and managed call scaffolding.
+- JSON Blueprint backups and non-executable Python graph snapshots.
 - Graph JSON persistence and command-based undo/redo.
-- Initial light/dark themes and Persian/English UI direction support.
+- Dark/light themes and Persian/English layout direction support.
+
+Phase 3.1 does not include executable graph code generation or graph runtime. Python snapshots preserve graph structure only; executable code generation belongs to Phase 4.
 
 ## Roadmap
 
 - Phase 1 — Foundation: packaging, development tooling, tests and CI.
 - Phase 2 — Desktop Shell: workspace, dock panels, themes and localization.
-- Phase 3 — Unified Canvas & Graph Engine: node rendering, connections, editing,
-  serialization, validation, grouping and undo/redo.
-- Phase 4 — Python Engine & Code Generation: planned; not included in this release.
+- Phase 3 — Unified Canvas & Graph Engine: implemented and merged to main.
+- Phase 3.1 — Hybrid IDE / Blueprint Workspace: implementation and acceptance candidate; see `Docs/PHASE_3_1_HYBRID_IDE_BLUEPRINT.md`.
+- Phase 4 — Python Engine & Code Generation: planned; executable graph generation and runtime are not included yet.
 - Plugin SDK, plugin runtime, AI/ML integrations and external service adapters remain future work.
 
 ## Requirements
