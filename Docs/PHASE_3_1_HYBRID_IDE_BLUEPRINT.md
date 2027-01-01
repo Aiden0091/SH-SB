@@ -39,6 +39,7 @@ The graph schema stores stable node ids and JSON-safe metadata including node ki
 - Multiple generated blocks cause synchronization to stop rather than risk rewriting ambiguous content.
 - Function calls use pin connections as argument expressions and preserve Python's argument kinds, including `/`, `*args`, keyword-only parameters and `**kwargs`. A changed or missing external signature blocks Apply until the dependent Blueprint is refreshed. Unconnected required parameters are emitted as `None` with a TODO comment.
 - Function references target top-level Python functions. Class methods are indexed for discovery but are not callable reference nodes in this milestone.
+- Graph inputs may accept multiple incoming connections (fan-in); this is an explicit graph-model contract and is covered by validation and scale tests.
 - Full arbitrary Python Code-to-Graph round-tripping, control-flow reconstruction, debugger integration and safe execution remain later milestones.
 
 ## Automated test commands
