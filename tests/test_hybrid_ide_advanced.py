@@ -370,7 +370,7 @@ def test_source_refresh_drops_connection_when_parameter_identity_changes(qapp, t
         for node in session.graph.nodes.values()
         if node.metadata.get("kind") == "function_definition"
     )
-    value = Node.create("User value", 120, 300, "any")
+    value = Node.create("User value", 120, 300, "int")
     value.metadata = {"kind": "value", "expression": "42"}
     session.graph.add_node(value)
     edge = Connection.create((value.id, "out"), (definition.id, "arg_0"))
