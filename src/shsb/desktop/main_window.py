@@ -251,14 +251,14 @@ class MainWindow(QMainWindow):
         try:
             root.mkdir(parents=False, exist_ok=False)
             (root / "main.py").write_text(
-                "def main() -> None:\\n    print('Hello from SH-SB')\\n\\n\\n"
-                "if __name__ == '__main__':\\n    main()\\n",
+                "def main() -> None:\n    print('Hello from SH-SB')\n\n\n"
+                "if __name__ == '__main__':\n    main()\n",
                 encoding="utf-8",
                 newline="",
             )
             (root / "pyproject.toml").write_text(
-                '[project]\\nname = "' + slug + '"\\nversion = "0.1.0"\\n'
-                'requires-python = ">=3.12"\\ndependencies = []\\n',
+                '[project]\nname = "' + slug + '"\nversion = "0.1.0"\n'
+                'requires-python = ">=3.12"\ndependencies = []\n',
                 encoding="utf-8",
                 newline="",
             )
