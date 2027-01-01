@@ -261,7 +261,9 @@ class MainWindow(QMainWindow):
         parent_path = Path(parent).resolve()
         root = (parent_path / normalized).resolve()
         if root.parent != parent_path:
-            QMessageBox.warning(self, "Invalid project name", "Project must stay inside the chosen folder.")
+            QMessageBox.warning(
+                self, "Invalid project name", "Project must stay inside the chosen folder."
+            )
             return
         try:
             root.mkdir(parents=False, exist_ok=False)
