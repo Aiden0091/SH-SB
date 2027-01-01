@@ -14,12 +14,14 @@ def build_linear_graph(*values):
     graph.add_node(end)
 
     print_nodes = []
+    literal_nodes = []
     previous_exec = (start.id, "exec_out")
     for value in values:
         literal = definitions["shsb.value.literal"].instantiate(config={"value": value})
         printer = definitions["shsb.io.print"].instantiate()
         graph.add_node(literal)
         graph.add_node(printer)
+        literal_nodes.append(literal)
         graph.add_connection(Connection.create((literal.id, "value"), (printer.id, "value")))
         graph.add_connection(Connection.create(previous_exec, (printer.id, "exec_in")))
         previous_exec = (printer.id, "exec_out")
