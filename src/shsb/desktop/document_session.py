@@ -237,18 +237,24 @@ class HybridDocumentSession:
                 names, defaults, signature = _argument_details(definition)
                 specs = _parameter_specs(definition)
                 reference.inputs = [
-                    Pin(
-                        "arg_" + str(index),
-                        spec["name"],
-                        PinDirection.INPUT,
-                        spec.get("annotation", "any"),
-                    )
-                    for index, spec in enumerate(specs)
+                    Pin("exec_in", "Exec In", PinDirection.INPUT, "exec"),
+                    *[
+                        Pin(
+                            "arg_" + str(index),
+                            spec["name"],
+                            PinDirection.INPUT,
+                            spec.get("annotation", "any"),
+                        )
+                        for index, spec in enumerate(specs)
+                    ],
                 ]
                 return_type = (
                     ast.unparse(definition.returns) if definition.returns is not None else "any"
                 )
-                reference.outputs = [Pin("return", "Return", PinDirection.OUTPUT, return_type)]
+                reference.outputs = [
+                    Pin("exec_out", "Exec Out", PinDirection.OUTPUT, "exec"),
+                    Pin("return", "Return", PinDirection.OUTPUT, return_type),
+                ]
                 reference.metadata.update(
                     {
                         "import_path": module_import_path(self.project_root, target_path),
@@ -294,16 +300,22 @@ class HybridDocumentSession:
                 else item.name
             )
             node.inputs = [
-                Pin(
-                    "arg_" + str(index),
-                    spec["name"],
-                    PinDirection.INPUT,
-                    spec.get("annotation", "any"),
-                )
-                for index, spec in enumerate(parameter_specs)
+                Pin("exec_in", "Exec In", PinDirection.INPUT, "exec"),
+                *[
+                    Pin(
+                        "arg_" + str(index),
+                        spec["name"],
+                        PinDirection.INPUT,
+                        spec.get("annotation", "any"),
+                    )
+                    for index, spec in enumerate(parameter_specs)
+                ],
             ]
             return_type = ast.unparse(item.returns) if item.returns is not None else "any"
-            node.outputs = [Pin("return", "Return", PinDirection.OUTPUT, return_type)]
+            node.outputs = [
+                Pin("exec_out", "Exec Out", PinDirection.OUTPUT, "exec"),
+                Pin("return", "Return", PinDirection.OUTPUT, return_type),
+            ]
             node.metadata.update(
                 {
                     "kind": "function_definition",
@@ -395,6 +407,8 @@ class HybridDocumentSession:
         )
         node_type = "module" if target.suffix == ".py" else "asset"
         node = Node.create(target.name, x, y, node_type)
+        node.inputs.insert(0, Pin("exec_in", "Exec In", PinDirection.INPUT, "exec"))
+        node.outputs.insert(0, Pin("exec_out", "Exec Out", PinDirection.OUTPUT, "exec"))
         node.metadata = {
             "kind": "file_reference",
             "node_type": node_type,
@@ -426,16 +440,22 @@ class HybridDocumentSession:
         module = module_import_path(self.project_root, target)
         node = Node.create(symbol, x, y, "callable")
         node.inputs = [
-            Pin(
-                "arg_" + str(index),
-                spec["name"],
-                PinDirection.INPUT,
-                spec.get("annotation", "any"),
-            )
-            for index, spec in enumerate(parameter_specs)
+            Pin("exec_in", "Exec In", PinDirection.INPUT, "exec"),
+            *[
+                Pin(
+                    "arg_" + str(index),
+                    spec["name"],
+                    PinDirection.INPUT,
+                    spec.get("annotation", "any"),
+                )
+                for index, spec in enumerate(parameter_specs)
+            ],
         ]
         return_type = ast.unparse(definition.returns) if definition.returns is not None else "any"
-        node.outputs = [Pin("return", "Return", PinDirection.OUTPUT, return_type)]
+        node.outputs = [
+            Pin("exec_out", "Exec Out", PinDirection.OUTPUT, "exec"),
+            Pin("return", "Return", PinDirection.OUTPUT, return_type),
+        ]
         node.metadata = {
             "kind": "function_reference",
             "node_type": "callable",
