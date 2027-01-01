@@ -292,7 +292,9 @@ class MainWindow(QMainWindow):
             )
             editor.editor.textChanged.connect(timer.start)
             self._sync_timers[key] = timer
-            graph_view.canvas_scene.graphChanged.connect(session.save_graph)
+            graph_view.canvas_scene.graphChanged.connect(
+                lambda current=session: self._persist_session_graph(current)
+            )
             graph_view.applyBlueprintRequested.connect(self.apply_blueprint_to_code)
             self.console.appendPlainText("Opened shared Code/Blueprint document: " + str(path))
             self._sync_inspector()
@@ -300,7 +302,7 @@ class MainWindow(QMainWindow):
             QMessageBox.critical(self, "Python document failed", str(error))
 
     def _close_workspace_tab(self, widget):
-        """Close a standalone tab or both views belonging to one source document."""
+        """Close paired views together and never silently discard modified source."""
         key = next(
             (
                 path
@@ -310,6 +312,20 @@ class MainWindow(QMainWindow):
             None,
         )
         if key is None:
+            if isinstance(widget, CodeEditor) and widget.is_modified:
+                choice = QMessageBox.question(
+                    self,
+                    "Unsaved changes",
+                    f"Save changes to {widget.path.name} before closing?",
+                    QMessageBox.StandardButton.Save
+                    | QMessageBox.StandardButton.Discard
+                    | QMessageBox.StandardButton.Cancel,
+                    QMessageBox.StandardButton.Save,
+                )
+                if choice == QMessageBox.StandardButton.Cancel:
+                    return
+                if choice == QMessageBox.StandardButton.Save and not self._save_editor(widget):
+                    return
             index = self.workspace.indexOf(widget)
             if index >= 0 and self.workspace.count() > 1:
                 self.workspace.removeTab(index)
@@ -317,6 +333,10 @@ class MainWindow(QMainWindow):
             return
 
         editor = self.editors[key]
+        timer = self._sync_timers.get(key)
+        if timer is not None:
+            timer.stop()
+        discarded = False
         if editor.is_modified:
             choice = QMessageBox.question(
                 self,
@@ -328,21 +348,32 @@ class MainWindow(QMainWindow):
                 QMessageBox.StandardButton.Save,
             )
             if choice == QMessageBox.StandardButton.Cancel:
+                if timer is not None:
+                    timer.start()
                 return
-            if choice == QMessageBox.StandardButton.Save:
+            if choice == QMessageBox.StandardButton.Save and not self._save_editor(editor):
+                if timer is not None:
+                    timer.start()
+                return
+            discarded = choice == QMessageBox.StandardButton.Discard
+            if discarded:
                 try:
-                    editor.save()
-                except OSError as error:
-                    QMessageBox.critical(self, "Save failed", str(error))
+                    editor.load()
+                except (OSError, UnicodeError) as error:
+                    QMessageBox.critical(self, "Reload failed", str(error))
+                    if timer is not None:
+                        timer.start()
                     return
+                self._sync_code_to_graph(self.sessions[key], editor, self.graph_views[key])
+        if not discarded and not editor.is_modified:
+            session = self.sessions[key]
+            self._sync_code_to_graph(session, editor, self.graph_views[key])
 
         timer = self._sync_timers.pop(key, None)
         if timer is not None:
             timer.stop()
             timer.deleteLater()
-
-        paired = (editor, self.graph_views[key])
-        for tab in paired:
+        for tab in (editor, self.graph_views[key]):
             index = self.workspace.indexOf(tab)
             if index >= 0:
                 self.workspace.removeTab(index)
@@ -357,10 +388,65 @@ class MainWindow(QMainWindow):
         source = editor.editor.toPlainText()
         if session.refresh_from_source(source):
             graph_view.canvas_scene.rebuild()
-            session.save_graph()
-            self.statusBar().showMessage("Code and Blueprint structure synchronized", 1800)
-        else:
-            self.statusBar().showMessage(session.last_parse_error or "Python syntax error", 4000)
+            self._persist_session_graph(session)
+            if session.last_sync_warnings:
+                self.statusBar().showMessage(
+                    "Blueprint refreshed with warnings: " + "; ".join(session.last_sync_warnings),
+                    7000,
+                )
+            else:
+                self.statusBar().showMessage("Code and Blueprint structure synchronized", 1800)
+            return True
+        self.statusBar().showMessage(session.last_parse_error or "Python syntax error", 4000)
+        return False
+
+    def _save_editor(self, editor):
+        """Save source first, then refresh its graph sidecar from the saved text."""
+        key = str(editor.path.resolve())
+        timer = self._sync_timers.get(key)
+        if timer is not None:
+            timer.stop()
+        try:
+            editor.save()
+        except OSError as error:
+            QMessageBox.critical(self, "Save failed", str(error))
+            return False
+
+        session = self.sessions.get(key)
+        if session is not None:
+            synchronized = self._sync_code_to_graph(session, editor, self.graph_views[key])
+            if not synchronized:
+                self.statusBar().showMessage(
+                    "Source saved; Blueprint retains the last valid parsed structure.",
+                    5000,
+                )
+        if session is not None:
+            self._refresh_other_document_sessions(session)
+        self.console.appendPlainText("Saved: " + str(editor.path))
+        if session is None or synchronized:
+            self.statusBar().showMessage("File saved", 2000)
+        return True
+
+    def _refresh_other_document_sessions(self, changed_session):
+        """Refresh references in other open documents after a source file is saved."""
+        for key, session in tuple(self.sessions.items()):
+            if session is changed_session:
+                continue
+            editor = self.editors.get(key)
+            graph_view = self.graph_views.get(key)
+            if editor is None or graph_view is None:
+                continue
+            if not session.refresh_from_source(editor.editor.toPlainText()):
+                continue
+            graph_view.canvas_scene.rebuild()
+            self._persist_session_graph(session)
+            if session.last_sync_warnings:
+                self.console.appendPlainText(
+                    "Reference update warnings for "
+                    + str(session.source_path)
+                    + ": "
+                    + "; ".join(session.last_sync_warnings)
+                )
 
     def apply_blueprint_to_code(self):
         view = self.workspace.current_canvas()
@@ -386,12 +472,7 @@ class MainWindow(QMainWindow):
     def save_current_file(self):
         widget = self.workspace.currentWidget()
         if isinstance(widget, CodeEditor):
-            try:
-                widget.save()
-                self.console.appendPlainText("Saved: " + str(widget.path))
-                self.statusBar().showMessage("File saved", 2000)
-            except OSError as error:
-                QMessageBox.critical(self, "Save failed", str(error))
+            self._save_editor(widget)
             return
         view = self.workspace.current_canvas()
         if view is None:
@@ -402,14 +483,16 @@ class MainWindow(QMainWindow):
                 self.statusBar().showMessage("Blueprint sidecar saved", 2000)
             except (OSError, ValueError) as error:
                 QMessageBox.critical(self, "Blueprint save failed", str(error))
-        else:
-            path, _ = QFileDialog.getSaveFileName(self, "Save Graph", "", "SH-SB Graph (*.json)")
-            if path:
-                try:
-                    GraphStore.save(view.canvas_scene.graph, Path(path))
-                    self.console.appendPlainText("Saved graph: " + path)
-                except (OSError, ValueError) as error:
-                    QMessageBox.critical(self, "Graph save failed", str(error))
+            return
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Save Graph", "", "SH-SB Graph (*.json)"
+        )
+        if path:
+            try:
+                GraphStore.save(view.canvas_scene.graph, Path(path))
+                self.console.appendPlainText("Saved graph: " + path)
+            except (OSError, ValueError) as error:
+                QMessageBox.critical(self, "Graph save failed", str(error))
 
     def _sync_inspector(self, index=None):
         view = self.workspace.current_canvas()
@@ -433,15 +516,31 @@ class MainWindow(QMainWindow):
         )
         self.properties.inspect(node)
 
-    def _handle_node_rename(self, node):
+    def _handle_node_rename(self, node, requested_name):
         view = self.workspace.current_canvas()
-        if view is not None:
-            view.canvas_scene.rebuild()
-            selected_item = view.canvas_scene.node_items.get(node.id)
-            if selected_item is not None:
-                selected_item.setSelected(True)
-            view.canvas_scene.graphChanged.emit()
+        if view is None or node.id not in view.canvas_scene.graph.nodes:
+            view = next(
+                (
+                    self.workspace.widget(index)
+                    for index in range(self.workspace.count())
+                    if isinstance(self.workspace.widget(index), CanvasView)
+                    and node.id in self.workspace.widget(index).canvas_scene.graph.nodes
+                ),
+                None,
+            )
+        if view is None:
+            self.properties.inspect(None)
+            return
+        try:
+            view.canvas_scene.rename_node(node.id, requested_name)
+        except ValueError as error:
+            QMessageBox.warning(self, "Invalid node name", str(error))
             self.properties.inspect(node)
+            return
+        selected_item = view.canvas_scene.node_items.get(node.id)
+        if selected_item is not None:
+            selected_item.setSelected(True)
+        self.properties.inspect(view.canvas_scene.graph.nodes[node.id])
 
     def add_node(self):
         view = self.workspace.current_canvas()
@@ -497,3 +596,56 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(
             "زبان فارسی فعال شد." if language == "fa" else "English enabled.", 2500
         )
+
+    def closeEvent(self, event):
+        """Prompt for every modified source document before closing the application."""
+        editors = [
+            self.workspace.widget(index)
+            for index in range(self.workspace.count())
+            if isinstance(self.workspace.widget(index), CodeEditor)
+            and self.workspace.widget(index).is_modified
+        ]
+        for editor in editors:
+            key = str(editor.path.resolve())
+            timer = self._sync_timers.get(key)
+            if timer is not None:
+                timer.stop()
+            choice = QMessageBox.question(
+                self,
+                "Unsaved changes",
+                f"Save changes to {editor.path.name} before exiting SH-SB?",
+                QMessageBox.StandardButton.Save
+                | QMessageBox.StandardButton.Discard
+                | QMessageBox.StandardButton.Cancel,
+                QMessageBox.StandardButton.Save,
+            )
+            if choice == QMessageBox.StandardButton.Cancel:
+                if timer is not None:
+                    timer.start()
+                event.ignore()
+                return
+            if choice == QMessageBox.StandardButton.Discard:
+                try:
+                    editor.load()
+                except (OSError, UnicodeError) as error:
+                    QMessageBox.critical(self, "Reload failed", str(error))
+                    event.ignore()
+                    return
+                self._sync_code_to_graph(self.sessions[key], editor, self.graph_views[key])
+            if choice == QMessageBox.StandardButton.Save and not self._save_editor(editor):
+                if timer is not None:
+                    timer.start()
+                event.ignore()
+                return
+
+        for key, session in self.sessions.items():
+            editor = self.editors.get(key)
+            if editor is not None and not editor.is_modified:
+                self._sync_code_to_graph(session, editor, self.graph_views[key])
+            try:
+                session.save_graph()
+            except (OSError, ValueError) as error:
+                QMessageBox.critical(self, "Blueprint save failed", str(error))
+                event.ignore()
+                return
+        event.accept()

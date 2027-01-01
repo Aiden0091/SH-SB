@@ -49,8 +49,16 @@ class NodeInspector(QWidget):
         self.node_id.setText(node.id[:12])
 
     def _rename(self):
-        if self._node is not None and self.name_edit.text().strip():
-            self._node.name = self.name_edit.text().strip()
+        if self._node is None:
+            return
+        requested_name = self.name_edit.text().strip()
+        if not requested_name:
+            self.name_edit.setText(self._node.name)
+            return
+        if requested_name == self._node.name:
+            return
+        if self.on_name_changed is None:
+            self._node.name = requested_name
             self.inspect(self._node)
-            if self.on_name_changed is not None:
-                self.on_name_changed(self._node)
+        else:
+            self.on_name_changed(self._node, requested_name)

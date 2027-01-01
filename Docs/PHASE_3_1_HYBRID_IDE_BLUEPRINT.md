@@ -9,9 +9,9 @@ A Python source file is a single shared document with two views: **Code** and **
 - Python editor: syntax highlighting for Python keywords, built-ins, strings, numbers, decorators, comments and definitions; line-number gutter; Ctrl+Space and prefix completion for built-ins, keywords and project-level functions/classes.
 - Multi-file workspace: opening a Python file creates paired Code and Blueprint tabs backed by one `HybridDocumentSession`.
 - File-as-node: each opened Python file has a module node; dragging another file into the Blueprint adds a module reference node.
-- Function-as-node: top-level functions are parsed without executing source. Their parameter names, annotations, default values, signature and import path become node metadata and input pins.
+- Function-as-node: top-level functions are parsed without executing source. Their positional-only, positional-or-keyword, variadic, keyword-only and keyword-variadic parameter kinds, annotations, default values, return type, signature and import path become node metadata and typed pins.
 - Real project imports: a dragged function reference is resolved against the current project root and becomes a generated import/call scaffold when Apply Blueprint is requested.
-- Safe synchronization: Code edits are debounced and reparsed into graph definitions. Syntax errors leave the last valid graph intact. Graph-to-Code applies only definition-name changes and a managed import/call block. Text outside those targeted edits and the managed block is retained.
+- Safe synchronization: Code edits are debounced and reparsed into graph definitions. Syntax errors leave the last valid graph intact. User-created nodes and file/function references survive source refresh. Connections are retained only while their source and target pin identities, directions and types remain valid; stale edges are removed with a warning. Saving a referenced source file refreshes open dependent documents.
 - Graph UX: type/category-specific node headers, curved directional connections, node search (Ctrl+K), right-click context actions, clickable mini-map, pan/zoom, selection, grouping, delete and Undo/Redo.
 - Project Explorer: Python files, top-level functions, classes and methods are indexed using `ast`; source files are never imported or executed during indexing.
 
@@ -29,13 +29,15 @@ The graph schema stores stable node ids and JSON-safe metadata including node ki
 
 - Typing in Code updates the graph view only after successful AST parsing.
 - Incomplete or syntactically invalid source does not overwrite the last valid graph.
-- Drag & Drop never changes the source file.
+- Drag & Drop never changes the source file. Non-Python project assets become path-reference nodes; they are not emitted as fake Python imports.
+- Source files are saved atomically and their original newline convention is preserved. An external disk edit is detected and blocks overwrite.
+- Closing a modified Code/Blueprint document prompts Save, Discard or Cancel. Discard reloads the on-disk source before its graph sidecar is refreshed; application exit also checks every modified source tab.
 - Apply Blueprint stages changes in the Code editor; the user must explicitly save with Ctrl+S.
 - Generated imports and calls are isolated between:
   - `# <shsb:generated-imports-and-calls>`
   - `# </shsb:generated-imports-and-calls>`
 - Multiple generated blocks cause synchronization to stop rather than risk rewriting ambiguous content.
-- Function calls use pin connections as argument expressions. Unconnected required parameters are emitted as `None` with a TODO comment.
+- Function calls use pin connections as argument expressions and preserve Python's argument kinds, including `/`, `*args`, keyword-only parameters and `**kwargs`. A changed or missing external signature blocks Apply until the dependent Blueprint is refreshed. Unconnected required parameters are emitted as `None` with a TODO comment.
 - Function references target top-level Python functions. Class methods are indexed for discovery but are not callable reference nodes in this milestone.
 - Full arbitrary Python Code-to-Graph round-tripping, control-flow reconstruction, debugger integration and safe execution remain later milestones.
 

@@ -7,6 +7,7 @@ from pathlib import Path
 from PySide6.QtCore import QPointF, Qt
 from PySide6.QtGui import QDropEvent
 from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QMessageBox
 
 from shsb.core.graph import Connection, Node
 from shsb.desktop.canvas import CanvasScene, CanvasView
@@ -164,7 +165,7 @@ def test_apply_blueprint_to_code_preserves_manual_source_and_is_idempotent(qapp,
     assert "# Keep this hand-written module comment." in output
     assert "def entry_point():" in output
     assert "from lib.math_ops import multiply as __shsb_" + reference.id[:8] in output
-    assert "__shsb_" + reference.id[:8] + "(left=5, right=2)" in output
+    assert "__shsb_" + reference.id[:8] + "(left=5)" in output
     file_alias = next(
         node.id[:8]
         for node in session.graph.nodes.values()
@@ -275,6 +276,7 @@ def test_main_window_opens_multiple_code_and_blueprint_document_pairs(qapp, tmp_
         node.metadata.get("symbol") == "newly_added"
         for node in window.sessions[str(first.resolve())].graph.nodes.values()
     )
+    assert window._save_editor(code_editor)
     window.close()
 
 
@@ -331,4 +333,249 @@ def test_closing_either_document_view_closes_its_pair_and_session(qapp, tmp_path
     assert first_key not in window.graph_views
     assert len(window.sessions) == 1
     assert window.workspace.count() == 3
+    window.close()
+
+
+def test_source_refresh_preserves_user_nodes_and_valid_connections(qapp, tmp_path):
+    source, _target = make_project(tmp_path)
+    source.write_text("def main(value: int):\n    return value\n", encoding="utf-8")
+    session = HybridDocumentSession(tmp_path, source)
+    definition = next(
+        node for node in session.graph.nodes.values()
+        if node.metadata.get("kind") == "function_definition"
+    )
+    value = Node.create("User value", 120, 300, "any")
+    value.metadata = {"kind": "value", "expression": "42"}
+    session.commands.execute(lambda graph: graph.add_node(value))
+    edge = Connection.create((value.id, "out"), (definition.id, "arg_0"))
+    session.commands.execute(lambda graph: graph.add_connection(edge))
+
+    assert session.refresh_from_source(
+        source.read_text(encoding="utf-8") + "\n# unrelated source edit\n"
+    )
+
+    assert value.id in session.graph.nodes
+    assert edge.id in session.graph.connections
+    assert session.graph.validate() == []
+
+
+def test_source_refresh_drops_connection_when_parameter_identity_changes(qapp, tmp_path):
+    source, _target = make_project(tmp_path)
+    source.write_text("def main(left: int):\n    return left\n", encoding="utf-8")
+    session = HybridDocumentSession(tmp_path, source)
+    definition = next(
+        node for node in session.graph.nodes.values()
+        if node.metadata.get("kind") == "function_definition"
+    )
+    value = Node.create("User value", 120, 300, "any")
+    value.metadata = {"kind": "value", "expression": "42"}
+    session.graph.add_node(value)
+    edge = Connection.create((value.id, "out"), (definition.id, "arg_0"))
+    session.graph.add_connection(edge)
+
+    assert session.refresh_from_source("def main(right: int):\n    return right\n")
+
+    assert value.id in session.graph.nodes
+    assert edge.id not in session.graph.connections
+    assert any("parameter identity changed" in warning for warning in session.last_sync_warnings)
+    assert session.graph.validate() == []
+
+
+def test_external_function_signature_refresh_updates_callable_pins(qapp, tmp_path):
+    source, target = make_project(tmp_path)
+    session = HybridDocumentSession(tmp_path, source)
+    reference = session.add_function_reference(target, "multiply", 450, 220)
+
+    target.write_text(
+        "def multiply(left: float, right: int = 2, scale: int = 1):\n"
+        "    return left * right * scale\n",
+        encoding="utf-8",
+    )
+    assert session.refresh_from_source(source.read_text(encoding="utf-8"))
+
+    refreshed = session.graph.nodes[reference.id]
+    assert [pin.name for pin in refreshed.inputs] == ["left", "right", "scale"]
+    assert refreshed.metadata["parameters"] == ["left", "right", "scale"]
+    assert refreshed.metadata["signature"] == "multiply(left: float, right: int=2, scale: int=1)"
+
+
+def test_blueprint_generation_preserves_crlf_and_python_parameter_kinds(qapp, tmp_path):
+    source, _target = make_project(tmp_path)
+    source.write_bytes(
+        b"# preserve this CRLF file\r\ndef main():\r\n    return None\r\n"
+    )
+    target = tmp_path / "src" / "lib" / "variadic.py"
+    target.write_text(
+        "def render(path: str, /, mode: str = 'w', *parts: int, "
+        "dry_run: bool = False, **options: object):\n    return path\n",
+        encoding="utf-8",
+    )
+    session = HybridDocumentSession(tmp_path, source)
+    reference = session.add_function_reference(target, "render", 500, 250)
+
+    assert reference.metadata["signature"] == (
+        "render(path: str, /, mode: str='w', *parts: int, dry_run: bool=False, **options: object)"
+    )
+    expressions = {
+        "path": "'/tmp/out.txt'",
+        "parts": "(1, 2)",
+        "dry_run": "True",
+        "options": "{'verbose': True}",
+    }
+    for index, pin in enumerate(reference.inputs):
+        if pin.name not in expressions:
+            continue
+        value = Node.create(pin.name, 100 + index * 40, 400, "any")
+        value.metadata = {"kind": "value", "expression": expressions[pin.name]}
+        session.graph.add_node(value)
+        session.graph.add_connection(
+            Connection.create((value.id, "out"), (reference.id, "arg_" + str(index)))
+        )
+
+    original = source.read_bytes().decode("utf-8")
+    generated = session.apply_blueprint_to_source(original)
+
+    assert "\r\n" in generated
+    assert "\n" not in generated.replace("\r\n", "")
+    assert "*(1, 2)" in generated
+    assert "dry_run=True" in generated
+    assert "**{'verbose': True}" in generated
+    ast.parse(generated)
+
+
+def test_non_python_file_reference_generates_path_asset_not_fake_import(qapp, tmp_path):
+    source, _target = make_project(tmp_path)
+    asset = tmp_path / "assets" / "settings.json"
+    asset.parent.mkdir()
+    asset.write_text('{"theme": "dark"}', encoding="utf-8")
+    session = HybridDocumentSession(tmp_path, source)
+    reference = session.add_file_reference(asset, 300, 220)
+
+    generated = session.apply_blueprint_to_source(source.read_text(encoding="utf-8"))
+
+    assert reference.metadata["node_type"] == "asset"
+    assert "from pathlib import Path" in generated
+    assert "Path(__file__).resolve().parent" in generated
+    assert "import assets.settings" not in generated
+    ast.parse(generated)
+
+
+def test_code_editor_save_preserves_windows_line_endings(qapp, tmp_path):
+    source = tmp_path / "windows_lines.py"
+    source.write_bytes(b"value = 1\r\n")
+    editor = CodeEditor(source)
+    editor.editor.setPlainText("value = 2\n")
+    editor.save()
+
+    saved = source.read_bytes()
+    assert b"\r\n" in saved
+    assert b"\n" not in saved.replace(b"\r\n", b"")
+    assert saved == b"value = 2\r\n"
+    editor.close()
+
+
+def test_closing_modified_document_saves_source_and_refreshes_sidecar(
+    qapp, tmp_path, monkeypatch
+):
+    source, _target = make_project(tmp_path)
+    window = MainWindow()
+    window.open_source_file(source)
+    key = str(source.resolve())
+    editor = window.editors[key]
+    editor.editor.setPlainText("def main(value: int = 7):\n    return value\n")
+    monkeypatch.setattr(
+        QMessageBox,
+        "question",
+        lambda *args, **kwargs: QMessageBox.StandardButton.Save,
+    )
+
+    window.workspace.close_tab(window.workspace.indexOf(editor))
+    qapp.processEvents()
+
+    assert source.read_text(encoding="utf-8") == "def main(value: int = 7):\n    return value\n"
+    assert key not in window.sessions
+    assert (tmp_path / ".shsb" / "graphs" / "src" / "main.py.graph.json").is_file()
+    window.close()
+
+
+def test_project_explorer_does_not_follow_symlink_directory_cycles(qapp, tmp_path):
+    root = tmp_path / "project"
+    root.mkdir()
+    (root / "main.py").write_text("def main():\n    pass\n", encoding="utf-8")
+    try:
+        (root / "loop").symlink_to(root, target_is_directory=True)
+    except (OSError, NotImplementedError):
+        return
+
+    explorer = ProjectExplorer()
+    explorer.set_project(root)
+
+    assert explorer.topLevelItem(0).childCount() == 1
+    assert explorer.topLevelItem(0).child(0).text(0) == "main.py"
+
+
+def test_saving_referenced_module_refreshes_open_dependent_blueprints(qapp, tmp_path):
+    source, target = make_project(tmp_path)
+    window = MainWindow()
+    window.open_source_file(source)
+    window.open_source_file(target)
+    source_key = str(source.resolve())
+    target_key = str(target.resolve())
+    session = window.sessions[source_key]
+    reference = session.add_function_reference(target, "multiply", 500, 250)
+    session.save_graph()
+
+    target_editor = window.editors[target_key]
+    target_editor.editor.setPlainText(
+        "def multiply(left: int, right: int = 2, scale: int = 3):\n"
+        "    return left * right * scale\n"
+    )
+    assert window._save_editor(target_editor)
+
+    refreshed = session.graph.nodes[reference.id]
+    assert [pin.name for pin in refreshed.inputs] == ["left", "right", "scale"]
+    assert refreshed.metadata["signature"] == "multiply(left: int, right: int=2, scale: int=3)"
+    assert session.sidecar_path.is_file()
+    window.close()
+
+
+def test_apply_blueprint_blocks_stale_external_function_signature(qapp, tmp_path):
+    source, target = make_project(tmp_path)
+    session = HybridDocumentSession(tmp_path, source)
+    session.add_function_reference(target, "multiply", 500, 250)
+    original_source = source.read_text(encoding="utf-8")
+
+    target.write_text(
+        "def multiply(left: int, right: int = 2, scale: int = 3):\n"
+        "    return left * right * scale\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="signature.*changed"):
+        session.apply_blueprint_to_source(original_source)
+    assert source.read_text(encoding="utf-8") == original_source
+
+
+def test_discarding_modified_document_reloads_disk_source_before_closing(
+    qapp, tmp_path, monkeypatch
+):
+    source, _target = make_project(tmp_path)
+    original_source = source.read_text(encoding="utf-8")
+    window = MainWindow()
+    window.open_source_file(source)
+    key = str(source.resolve())
+    editor = window.editors[key]
+    editor.editor.setPlainText("def main():\n    return 'unsaved'\n")
+    timer = window._sync_timers[key]
+    timer.stop()
+    monkeypatch.setattr(
+        QMessageBox,
+        "question",
+        lambda *args, **kwargs: QMessageBox.StandardButton.Discard,
+    )
+
+    window.workspace.close_tab(window.workspace.indexOf(editor))
+    qapp.processEvents()
+
+    assert source.read_text(encoding="utf-8") == original_source
+    assert key not in window.sessions
     window.close()

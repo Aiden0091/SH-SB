@@ -230,7 +230,9 @@ class CodeEditor(QWidget):
         return self.editor.toPlainText() != self._saved_text
 
     def load(self):
-        self._saved_text = self.path.read_text(encoding="utf-8")
+        raw_text = self.path.read_bytes().decode("utf-8")
+        self._newline = "\r\n" if "\r\n" in raw_text else "\n"
+        self._saved_text = raw_text.replace("\r\n", "\n").replace("\r", "\n")
         self._saved_hash = hashlib.sha256(self._saved_text.encode("utf-8")).hexdigest()
         self.editor.setPlainText(self._saved_text)
         self.editor.document().setModified(False)
@@ -239,8 +241,9 @@ class CodeEditor(QWidget):
         """Atomically save without silently overwriting an external edit."""
         current_text = self.editor.toPlainText()
         try:
-            disk_text = self.path.read_text(encoding="utf-8")
-        except OSError as error:
+            raw_disk_text = self.path.read_bytes().decode("utf-8")
+            disk_text = raw_disk_text.replace("\r\n", "\n").replace("\r", "\n")
+        except (OSError, UnicodeError) as error:
             raise FileSaveConflictError(
                 f"Cannot verify the current file before saving: {self.path}"
             ) from error
@@ -263,7 +266,7 @@ class CodeEditor(QWidget):
                 delete=False,
             ) as temporary:
                 temporary_path = Path(temporary.name)
-                temporary.write(current_text)
+                temporary.write(current_text.replace("\n", self._newline))
                 temporary.flush()
                 os.fsync(temporary.fileno())
             os.replace(temporary_path, self.path)

@@ -169,3 +169,31 @@ def test_graph_rejects_non_object_node_metadata():
 
     with pytest.raises(GraphValidationError, match="metadata must be an object"):
         Graph.from_dict(payload)
+
+
+def test_graph_supports_multiple_sources_connected_to_one_input_pin():
+    graph = Graph()
+    source_a = Node.create("Source A")
+    source_b = Node.create("Source B")
+    target = Node.create("Target")
+    for node in (source_a, source_b, target):
+        graph.add_node(node)
+
+    graph.add_connection(Connection.create((source_a.id, "out"), (target.id, "in")))
+    graph.add_connection(Connection.create((source_b.id, "out"), (target.id, "in")))
+
+    assert len(graph.connections) == 2
+    assert graph.validate() == []
+
+
+def test_graph_rejects_non_json_metadata_and_non_finite_positions():
+    graph = Graph()
+    node = Node.create("Invalid")
+    node.metadata = {"bad": object()}
+    with pytest.raises(GraphValidationError, match="metadata is not JSON serializable"):
+        graph.add_node(node)
+
+    invalid_position = Node.create("NaN")
+    invalid_position.x = float("nan")
+    with pytest.raises(GraphValidationError, match="finite numbers"):
+        graph.add_node(invalid_position)

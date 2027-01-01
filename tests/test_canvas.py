@@ -1,6 +1,6 @@
 import pytest
 from PySide6 import QtCore
-from PySide6.QtCore import QPointF, Qt
+from PySide6.QtCore import QPoint, QPointF, Qt
 from PySide6.QtTest import QTest
 
 from shsb.core.graph import GraphValidationError, Node
@@ -209,4 +209,35 @@ def test_canvas_rubber_band_selects_multiple_nodes(qapp):
 
     selected_ids = {item.node_id for item in scene.selectedItems() if hasattr(item, "node_id")}
     assert {first.id, second.id}.issubset(selected_ids)
+    view.close()
+
+def test_node_rename_is_undoable_and_redoable(qapp):
+    scene = CanvasScene()
+    node = scene.add_node(QPointF(120, 80), "Before")
+    scene.rename_node(node.id, "After")
+    assert scene.graph.nodes[node.id].name == "After"
+    assert scene.undo()
+    assert scene.graph.nodes[node.id].name == "Before"
+    assert scene.redo()
+    assert scene.graph.nodes[node.id].name == "After"
+
+
+def test_minimap_click_changes_canvas_center(qapp):
+    scene = CanvasScene()
+    scene.add_node(QPointF(100, 100), "Left")
+    scene.add_node(QPointF(1200, 900), "Right")
+    view = CanvasView(scene)
+    view.resize(1000, 700)
+    view.show()
+    qapp.processEvents()
+
+    center = view.mapToScene(view.viewport().rect().center())
+    QTest.mouseClick(
+        view.minimap,
+        Qt.MouseButton.LeftButton,
+        pos=QPoint(155, 100),
+    )
+    qapp.processEvents()
+    new_center = view.mapToScene(view.viewport().rect().center())
+    assert new_center != center
     view.close()

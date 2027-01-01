@@ -415,6 +415,21 @@ class CanvasScene(QGraphicsScene):
             self.graphChanged.emit()
         return changed
 
+    def rename_node(self, node_id: str, name: str) -> None:
+        """Rename a node as an undoable graph command."""
+        normalized = name.strip()
+        if not normalized:
+            raise GraphValidationError("Node name cannot be empty")
+        if node_id not in self.graph.nodes:
+            raise GraphValidationError(f"Unknown node: {node_id}")
+        if self.graph.nodes[node_id].name == normalized:
+            return
+        self.commands.execute(
+            lambda graph: setattr(graph.nodes[node_id], "name", normalized)
+        )
+        self.rebuild()
+        self.graphChanged.emit()
+
     def delete_selected(self) -> int:
         node_ids = [item.node_id for item in self.selectedItems() if isinstance(item, NodeItem)]
         if not node_ids:

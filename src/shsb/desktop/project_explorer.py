@@ -42,6 +42,10 @@ class ProjectExplorer(QTreeWidget):
         except OSError:
             return
         for path in children:
+            # Do not follow symlinks: they can escape the project root or create
+            # recursive directory cycles when indexing an untrusted workspace.
+            if path.is_symlink() or path.is_junction():
+                continue
             if path.name.startswith(".") or path.name in {
                 "__pycache__",
                 ".venv",

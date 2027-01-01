@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import tempfile
 from collections.abc import Callable
@@ -106,6 +107,10 @@ class Graph:
     def add_node(self, node: Node) -> None:
         if not node.id.strip():
             raise GraphValidationError("Node id cannot be empty")
+        if not node.name.strip():
+            raise GraphValidationError("Node name cannot be empty")
+        if not math.isfinite(node.x) or not math.isfinite(node.y):
+            raise GraphValidationError("Node coordinates must be finite numbers")
         if node.id in self.nodes:
             raise GraphValidationError(f"Duplicate node id: {node.id}")
         self._validate_node_pins(node)
@@ -125,6 +130,14 @@ class Graph:
             raise GraphValidationError(f"Node {node.id} has an invalid input pin direction")
         if any(pin.direction is not PinDirection.OUTPUT for pin in node.outputs):
             raise GraphValidationError(f"Node {node.id} has an invalid output pin direction")
+        if not isinstance(node.metadata, dict):
+            raise GraphValidationError(f"Node {node.id} metadata must be an object")
+        try:
+            json.dumps(node.metadata, ensure_ascii=False, allow_nan=False)
+        except (TypeError, ValueError) as error:
+            raise GraphValidationError(
+                f"Node {node.id} metadata is not JSON serializable"
+            ) from error
 
     def remove_node(self, node_id: str) -> tuple[Node, list[Connection]]:
         if node_id not in self.nodes:
@@ -152,6 +165,8 @@ class Graph:
         return node, removed_connections
 
     def add_connection(self, edge: Connection) -> None:
+        if not edge.id.strip():
+            raise GraphValidationError("Connection id cannot be empty")
         if edge.id in self.connections:
             raise GraphValidationError(f"Duplicate connection id: {edge.id}")
 
@@ -200,6 +215,8 @@ class Graph:
         self.connections[edge.id] = edge
 
     def add_group(self, group: NodeGroup) -> None:
+        if not group.id.strip() or not group.name.strip():
+            raise GraphValidationError("Group id and name cannot be empty")
         if group.id in self.groups:
             raise GraphValidationError(f"Duplicate group id: {group.id}")
         if len(group.node_ids) < 2:
@@ -224,6 +241,14 @@ class Graph:
                 self._validate_node_pins(node)
             except GraphValidationError as error:
                 errors.append(str(error))
+            if not node.name.strip():
+                errors.append(f"Node {node.id} has an empty name")
+            if not math.isfinite(node.x) or not math.isfinite(node.y):
+                errors.append(f"Node {node.id} has non-finite coordinates")
+            try:
+                json.dumps(node.metadata, ensure_ascii=False, allow_nan=False)
+            except (TypeError, ValueError):
+                errors.append(f"Node {node.id} metadata is not JSON serializable")
 
         for edge in self.connections.values():
             try:
