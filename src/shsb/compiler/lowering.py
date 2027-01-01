@@ -6,13 +6,13 @@ import hashlib
 import json
 from dataclasses import dataclass
 
+from shsb.compiler.validation import GraphSemanticValidator, ValidationResult
 from shsb.core.graph import Graph
 from shsb.ir.diagnostics import Diagnostic, DiagnosticCode, Severity
 from shsb.ir.model import IRBlock, IRLiteral, IRModule, IRPrint, SourceOrigin
 from shsb.ir.types import ANY
 from shsb.nodes.definitions import NodeSemantics
 from shsb.nodes.registry import NodeRegistry
-from shsb.compiler.validation import GraphSemanticValidator, ValidationResult
 
 
 @dataclass(frozen=True, slots=True)
