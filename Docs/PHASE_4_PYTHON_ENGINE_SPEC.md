@@ -6,6 +6,21 @@
 - **Python target:** Python 3.12+, matching the current project metadata
 - **Scope:** Graph validation, semantic IR, Python AST generation, generated-code ownership and worker-process execution.
 
+## Implementation status
+
+The current `feat/phase-4-1-contracts-ir` branch implements an initial P4.1 contract slice:
+- versioned Node/Pin Definitions, registry and JSON serialization;
+- built-in Start, Literal, Print and End definitions;
+- Type Descriptor and stable Diagnostic models;
+- initial semantic validation (linear execution only);
+- initial versioned IR, validation and deterministic JSON serialization;
+- deterministic Graph-to-IR lowering for Start → Print* → End with Literal values;
+- lexical module/function SymbolTable.
+
+The current vertical slice passed CI on Windows and Ubuntu at commit `c2ea5421f3f7268c0d66ff830b44962cabe39d78`: lockfile, Ruff format/lint, 106 pytest tests per OS, and the existing Canvas smoke test.
+
+This is not yet the whole P4.1 exit gate. Branch/loop/join semantics, data produced by effect nodes and integration of SymbolTable into a wider variable/function Graph language remain open. Python AST generation and worker execution have not started.
+
 ## 1. Purpose
 
 Phase 4 turns SH-SB from a graph editor into a visual Python development environment. A user must be able to build a supported program in Blueprint, validate it, preview deterministic Python source, generate it without damaging handwritten code, execute it outside the GUI process, and navigate runtime failures back to the responsible Blueprint node.
