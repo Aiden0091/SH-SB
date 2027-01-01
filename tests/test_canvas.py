@@ -3,7 +3,7 @@ from PySide6 import QtCore
 from PySide6.QtCore import QPoint, QPointF, Qt
 from PySide6.QtTest import QTest
 
-from shsb.core.graph import GraphValidationError
+from shsb.core.graph import GraphValidationError, Node, Pin, PinDirection
 from shsb.desktop.canvas import CanvasScene, CanvasView
 
 
@@ -36,8 +36,13 @@ def test_canvas_reversed_pin_selection_is_normalized(qapp):
 
 def test_canvas_rejects_execution_to_data_connection_without_corrupting_history(qapp):
     scene = CanvasScene()
-    source = scene.add_node(name="Integer", data_type="int")
-    target = scene.add_node(QPointF(320, 0), name="Text", data_type="str")
+    source = Node.create("Integer", data_type="int")
+    target = Node.create("Text", data_type="str")
+    source.outputs.insert(0, Pin("exec_out", "Exec Out", PinDirection.OUTPUT, "exec"))
+    target.inputs.insert(0, Pin("exec_in", "Exec In", PinDirection.INPUT, "exec"))
+    scene.graph.add_node(source)
+    scene.graph.add_node(target)
+    scene.rebuild()
 
     before = scene.graph.to_dict()
     with pytest.raises(GraphValidationError, match="Incompatible pin types"):
