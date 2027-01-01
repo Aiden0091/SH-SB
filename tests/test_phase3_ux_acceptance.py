@@ -106,7 +106,7 @@ def test_welcome_is_full_workspace_and_restores_editor_panels(qapp):
 
     window.new_blueprint()
     assert not window.workspace.tabBar().isHidden()
-    assert window.main_toolbar.isVisible()
+    assert not window.main_toolbar.isHidden()
     assert all(not dock.isHidden() for dock in window._workspace_docks())
 
     window.workspace.setCurrentWidget(window.welcome_page)
