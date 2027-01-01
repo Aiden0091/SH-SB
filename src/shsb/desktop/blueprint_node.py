@@ -4,7 +4,12 @@ from __future__ import annotations
 
 from PySide6.QtCore import QPointF, Qt
 from PySide6.QtGui import QBrush, QColor, QPainter, QPen
-from PySide6.QtWidgets import QGraphicsEllipseItem, QGraphicsItem, QGraphicsRectItem, QGraphicsTextItem
+from PySide6.QtWidgets import (
+    QGraphicsEllipseItem,
+    QGraphicsItem,
+    QGraphicsRectItem,
+    QGraphicsTextItem,
+)
 
 from shsb.core.graph import Node
 
@@ -88,7 +93,9 @@ class BlueprintNodeItem(QGraphicsRectItem):
 
         for index, pin in enumerate(self.data_inputs):
             y = self.body_top + 12 + index * DATA_ROW_HEIGHT
-            self._add_pin(pin, QPointF(0, y), pin.data_type, self._pin_color(pin.data_type), "right")
+            self._add_pin(
+                pin, QPointF(0, y), pin.data_type, self._pin_color(pin.data_type), "right"
+            )
         for index, pin in enumerate(self.data_outputs):
             y = self.body_top + 12 + index * DATA_ROW_HEIGHT
             self._add_pin(
