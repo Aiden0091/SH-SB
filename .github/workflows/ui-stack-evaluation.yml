@@ -12,8 +12,8 @@ permissions:
 
 jobs:
   nodegraphqt:
-    name: NodeGraphQt / \${{ matrix.os }}
-    runs-on: \${{ matrix.os }}
+    name: NodeGraphQt / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
@@ -51,8 +51,8 @@ jobs:
           QT_QPA_PLATFORM: offscreen
 
   qtmonaco:
-    name: QTMonaco / \${{ matrix.os }}
-    runs-on: \${{ matrix.os }}
+    name: QTMonaco / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
