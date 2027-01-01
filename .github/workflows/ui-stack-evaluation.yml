@@ -1,0 +1,96 @@
+name: UI Stack Evaluation
+
+on:
+  push:
+    branches: ["experiment/ui-stack-evaluation"]
+  pull_request:
+    branches: ["feat/phase-3-1-hybrid-ide-blueprint"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  nodegraphqt:
+    name: NodeGraphQt / \${{ matrix.os }}
+    runs-on: \${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Linux Qt runtime libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y libegl1 libgl1 libxkbcommon-x11-0 libdbus-1-3 libxcb-cursor0
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: "pyproject.toml"
+      - name: Set up Python
+        run: uv python install 3.12
+      - name: Install locked SH-SB environment
+        run: uv sync --group dev --locked
+      - name: Install evaluation-only NodeGraphQt
+        run: uv pip install "NodeGraphQt==0.6.44"
+      - name: Check evaluation code quality
+        run: |
+          uv run --no-sync ruff format --check experiments/ui_stack_eval
+          uv run --no-sync ruff check experiments/ui_stack_eval
+      - name: NodeGraphQt compatibility and feature probe
+        run: uv run --no-sync python experiments/ui_stack_eval/nodegraphqt_probe.py
+        env:
+          QT_PREFERRED_BINDING: PySide6
+          QT_QPA_PLATFORM: offscreen
+      - name: Launch integrated shell prototype smoke
+        run: uv run --no-sync python experiments/ui_stack_eval/prototype_smoke.py
+        env:
+          QT_PREFERRED_BINDING: PySide6
+          QT_QPA_PLATFORM: offscreen
+
+  qtmonaco:
+    name: QTMonaco / \${{ matrix.os }}
+    runs-on: \${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Linux Qt runtime libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y libegl1 libgl1 libxkbcommon-x11-0 libdbus-1-3 libxcb-cursor0 libnss3 libxdamage1 libasound2t64 xvfb
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: "pyproject.toml"
+      - name: Set up Python
+        run: uv python install 3.12
+      - name: Install locked SH-SB environment
+        run: uv sync --group dev --locked
+      - name: Install evaluation-only QTMonaco
+        run: uv pip install "qtmonaco[pyside6]==0.12.1"
+      - name: Check evaluation code quality
+        run: |
+          uv run --no-sync ruff format --check experiments/ui_stack_eval
+          uv run --no-sync ruff check experiments/ui_stack_eval
+      - name: QTMonaco Windows portability probe
+        if: runner.os == 'Windows'
+        run: uv run --no-sync python experiments/ui_stack_eval/qtmonaco_probe.py
+        env:
+          QT_API: pyside6
+          QT_QPA_PLATFORM: offscreen
+          QTWEBENGINE_DISABLE_SANDBOX: "1"
+          QTWEBENGINE_CHROMIUM_FLAGS: "--disable-gpu --no-sandbox"
+      - name: QTMonaco Linux portability probe
+        if: runner.os == 'Linux'
+        run: xvfb-run -a uv run --no-sync python experiments/ui_stack_eval/qtmonaco_probe.py
+        env:
+          QT_API: pyside6
+          QT_QPA_PLATFORM: xcb
+          QTWEBENGINE_DISABLE_SANDBOX: "1"
+          QTWEBENGINE_CHROMIUM_FLAGS: "--disable-gpu --no-sandbox"
