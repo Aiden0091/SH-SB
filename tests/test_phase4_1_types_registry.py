@@ -3,8 +3,8 @@ import pytest
 from shsb.core.graph import PinDirection
 from shsb.ir.types import INT, STR, TypeDescriptor
 from shsb.nodes.builtins import create_builtin_registry
-from shsb.nodes.registry import NodeRegistry
 from shsb.nodes.definitions import NodeDefinitionError
+from shsb.nodes.registry import NodeRegistry
 
 
 def test_nested_type_descriptor_round_trip_is_structured_and_safe():
