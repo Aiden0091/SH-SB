@@ -10,7 +10,13 @@ import re
 from pathlib import Path
 
 from shsb.core.graph import (
-    CommandStack, Graph, GraphStore, Node, Pin, PinDirection, pin_types_compatible,
+    CommandStack,
+    Graph,
+    GraphStore,
+    Node,
+    Pin,
+    PinDirection,
+    pin_types_compatible,
 )
 
 START_MARKER = "# <shsb:generated-imports-and-calls>"
