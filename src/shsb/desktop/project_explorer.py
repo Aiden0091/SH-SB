@@ -39,6 +39,7 @@ class ProjectExplorer(QTreeWidget):
         self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.customContextMenuRequested.connect(self._show_context_menu)
         self.on_file_open = None
+        self.can_mutate_path = None
         self.root_path: Path | None = None
         self.itemDoubleClicked.connect(self._open_item)
 
@@ -224,12 +225,19 @@ class ProjectExplorer(QTreeWidget):
         self.refresh()
         return target
 
+    def _ensure_path_mutable(self, path: Path) -> None:
+        if self.can_mutate_path is not None and not self.can_mutate_path(path):
+            raise ValueError(
+                "Close documents that use this path before renaming or deleting it."
+            )
+
     def rename_selected(self, new_name: str) -> Path:
         source = self._selected_path()
         if source is None or self.root_path is None or source == self.root_path:
             raise ValueError("Select a project file or subfolder to rename.")
         if not source.is_relative_to(self.root_path):
             raise ValueError("The selected path is outside the opened project.")
+        self._ensure_path_mutable(source)
         target = source.with_name(self._validate_child_name(new_name))
         if target.exists():
             raise FileExistsError(target)
@@ -243,6 +251,7 @@ class ProjectExplorer(QTreeWidget):
             raise ValueError("The project root cannot be deleted from the Project Explorer.")
         if not target.is_relative_to(self.root_path):
             raise ValueError("The selected path is outside the opened project.")
+        self._ensure_path_mutable(target)
         if target.is_symlink() or target.is_junction():
             raise ValueError("Links and junctions cannot be deleted from the Project Explorer.")
         if target.is_dir():
