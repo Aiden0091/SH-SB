@@ -423,7 +423,7 @@ def test_blueprint_generation_preserves_crlf_and_python_parameter_kinds(qapp, tm
         "dry_run": "True",
         "options": "{'verbose': True}",
     }
-    for index, pin in enumerate(reference.inputs):
+    for index, pin in enumerate(pin for pin in reference.inputs if pin.data_type != "exec"):
         if pin.name not in expressions:
             continue
         value = Node.create(pin.name, 100 + index * 40, 400, "any")
