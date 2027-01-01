@@ -161,9 +161,7 @@ def test_canvas_overlays_stay_pinned_when_canvas_scrolls_and_resizes(qapp):
     view.resize(1100, 760)
     qapp.processEvents()
     viewport_rect = view.viewport().geometry()
-    assert (
-        view.minimap.x() == viewport_rect.x() + viewport_rect.width() - view.minimap.width() - 12
-    )
+    assert view.minimap.x() == viewport_rect.x() + viewport_rect.width() - view.minimap.width() - 12
     assert (
         view.minimap.y() == viewport_rect.y() + viewport_rect.height() - view.minimap.height() - 12
     )
