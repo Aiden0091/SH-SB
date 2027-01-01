@@ -226,7 +226,7 @@ class MainWindow(QMainWindow):
         if directory:
             self.open_project_path(directory)
 
-    def open_project_path(self, directory):
+    def open_project_path(self, directory, *, show_workspace: bool = True):
         try:
             root = Path(directory).expanduser().resolve()
             if not root.is_dir():
@@ -238,7 +238,23 @@ class MainWindow(QMainWindow):
             self.setWindowTitle("SH-SB — " + root.name)
             self.console.appendPlainText("Opened project: " + str(root))
             self.statusBar().showMessage("Project opened", 2500)
-            self.workspace.setCurrentWidget(self.welcome_page)
+            if show_workspace and self.workspace.currentWidget() is self.welcome_page:
+                # Welcome is a start page, not the destination after a project is opened.
+                # Reuse an existing workspace tab or create a project-level Blueprint canvas.
+                target = next(
+                    (
+                        self.workspace.widget(index)
+                        for index in reversed(range(self.workspace.count()))
+                        if self.workspace.widget(index) is not self.welcome_page
+                    ),
+                    None,
+                )
+                if target is None:
+                    target = self.workspace.new_workspace()
+                    self.workspace.setTabText(
+                        self.workspace.indexOf(target), root.name + " • Workspace"
+                    )
+                self.workspace.setCurrentWidget(target)
         except (OSError, ValueError) as error:
             QMessageBox.critical(self, "Project open failed", str(error))
 
@@ -288,7 +304,7 @@ class MainWindow(QMainWindow):
                 encoding="utf-8",
                 newline="",
             )
-            self.open_project_path(root)
+            self.open_project_path(root, show_workspace=False)
             self.open_source_file(root / "main.py")
         except (OSError, ValueError) as error:
             QMessageBox.critical(self, "Project creation failed", str(error))
