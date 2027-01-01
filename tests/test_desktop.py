@@ -139,7 +139,6 @@ def test_theme_switch(qapp):
     assert qapp.styleSheet()
 
 
-
 def test_canvas_overlays_stay_pinned_when_canvas_scrolls_and_resizes(qapp):
     view = CanvasView()
     view.resize(900, 650)
