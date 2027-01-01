@@ -89,9 +89,7 @@ class NodePalette(QListWidget):
             item.setData(Qt.ItemDataRole.UserRole, template)
             data_type = template["data_type"]
             type_hint = (
-                "Any is an exact data type, not a wildcard."
-                if data_type == "any"
-                else f"Data type: {data_type}. Connect only to the same data type."
+                "Python data connections are dynamic; annotations are hints, not runtime gates."
             )
             item.setToolTip(
                 "Drag this node onto the canvas. "
