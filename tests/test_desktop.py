@@ -39,7 +39,29 @@ def test_project_open_switches_welcome_to_project_context(qapp, tmp_path):
     window.open_project_path(tmp_path)
     assert window.project_root == tmp_path.resolve()
     assert window.workspace.currentWidget() is window.welcome_page
-    assert window.welcome_page.recent_projects.count() == 1
+    assert any(
+        window.welcome_page.recent_projects.item(index).data(256) == str(tmp_path.resolve())
+        for index in range(window.welcome_page.recent_projects.count())
+    )
+    window.close()
+
+
+def test_paired_code_and_blueprint_views_switch_in_both_directions(qapp, tmp_path):
+    source = tmp_path / "main.py"
+    source.write_text("def main() -> int:\\n    return 1\\n", encoding="utf-8")
+    window = MainWindow()
+    window.open_project_path(tmp_path)
+    window.open_source_file(source)
+
+    key = str(source.resolve())
+    editor = window.editors[key]
+    blueprint = window.graph_views[key]
+    assert window.workspace.currentWidget() is editor
+
+    window.show_blueprint_view()
+    assert window.workspace.currentWidget() is blueprint
+    window.show_code_view()
+    assert window.workspace.currentWidget() is editor
     window.close()
 
 
