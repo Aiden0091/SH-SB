@@ -1,4 +1,5 @@
-from PySide6.QtWidgets import QDockWidget
+from PySide6.QtCore import QPointF
+from PySide6.QtWidgets import QDockWidget, QGraphicsTextItem
 
 from shsb.desktop.main_window import MainWindow
 from shsb.desktop.theme import ThemeManager
@@ -14,6 +15,17 @@ def test_desktop_shell_starts_on_welcome_and_opens_blueprint(qapp):
     assert window.node_palette.count() >= 5
     assert window.properties_dock is not None
     assert window.console_dock is not None
+    assert all(
+        dock.isHidden()
+        for dock in (
+            window.project_dock,
+            window.palette_dock,
+            window.properties_dock,
+            window.console_dock,
+        )
+    )
+    assert window.main_toolbar.isHidden()
+    assert window.statusBar().isHidden()
 
     for dock in (
         window.project_dock,
@@ -27,8 +39,26 @@ def test_desktop_shell_starts_on_welcome_and_opens_blueprint(qapp):
         assert features & QDockWidget.DockWidgetFeature.DockWidgetClosable
 
     view = window.new_blueprint()
-    node = view.canvas_scene.add_node()
+    assert all(
+        not dock.isHidden()
+        for dock in (
+            window.project_dock,
+            window.palette_dock,
+            window.properties_dock,
+            window.console_dock,
+        )
+    )
+    assert not window.main_toolbar.isHidden()
+    node = view.canvas_scene.add_node(name="Visible node", data_type="str")
     assert node.id in view.canvas_scene.graph.nodes
+    rendered = view.canvas_scene.node_items[node.id]
+    assert rendered.title_item.toPlainText() == "Visible node"
+    assert rendered.shape().contains(QPointF(130, 55))
+    assert "Input" in rendered.pin_labels["in"].toPlainText()
+    assert "str" in rendered.pin_labels["in"].toPlainText()
+    assert "Output" in rendered.pin_labels["out"].toPlainText()
+    assert "str" in rendered.pin_labels["out"].toPlainText()
+    assert isinstance(rendered.title_item, QGraphicsTextItem)
     assert any(pin.data_type == "exec" for pin in node.inputs)
     assert any(pin.data_type == "exec" for pin in node.outputs)
     window.close()
