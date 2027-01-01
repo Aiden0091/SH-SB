@@ -87,7 +87,6 @@ class NodePalette(QListWidget):
         for template in self.TEMPLATES:
             item = QListWidgetItem(template["label"])
             item.setData(Qt.ItemDataRole.UserRole, template)
-            data_type = template["data_type"]
             type_hint = (
                 "Python data connections are dynamic; annotations are hints, not runtime gates."
             )
