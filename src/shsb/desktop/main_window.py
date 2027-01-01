@@ -308,7 +308,7 @@ class MainWindow(QMainWindow):
     def open_graph_dialog(self):
         path, _ = QFileDialog.getOpenFileName(
             self, "Open Blueprint Graph", str(self.project_root or Path.home()),
-            "SH-SB Blueprint (*.json)",
+            "SH-SB Blueprint or Python Snapshot (*.json *.py)",
         )
         if path:
             self.open_graph_path(path)
