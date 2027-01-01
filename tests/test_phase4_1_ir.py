@@ -137,5 +137,7 @@ def test_lowerer_returns_node_linked_diagnostics_for_unsupported_graph_nodes():
     result = GraphToIRLowerer(registry).lower(graph)
 
     assert result.module is None
-    assert any(item.code == DiagnosticCode.REQUIRED_INPUT_UNCONNECTED for item in result.diagnostics)
+    assert any(
+        item.code == DiagnosticCode.REQUIRED_INPUT_UNCONNECTED for item in result.diagnostics
+    )
     assert any(item.node_id == printer.id for item in result.diagnostics)
