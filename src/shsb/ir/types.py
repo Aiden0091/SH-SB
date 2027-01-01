@@ -40,6 +40,8 @@ class TypeDescriptor:
 
         if self.kind is TypeKind.UNION and len(self.arguments) < 2:
             raise ValueError("Union type requires at least two members")
+        if self.kind is TypeKind.GENERIC and not self.arguments:
+            raise ValueError("Generic type requires at least one type argument")
         if self.kind is not TypeKind.UNION and self.kind is not TypeKind.GENERIC:
             if self.kind is not TypeKind.CALLABLE and self.arguments:
                 raise ValueError(f"{self.kind.value} type cannot have arguments")
