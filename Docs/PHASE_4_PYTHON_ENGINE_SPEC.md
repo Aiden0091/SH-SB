@@ -17,6 +17,8 @@ The current `feat/phase-4-1-contracts-ir` branch implements an initial P4.1 cont
 - deterministic Graph-to-IR lowering for Start → Print* → End with Literal values;
 - lexical module/function SymbolTable.
 
+The current vertical slice passed CI on Windows and Ubuntu at commit `c2ea5421f3f7268c0d66ff830b44962cabe39d78`: lockfile, Ruff format/lint, 106 pytest tests per OS, and the existing Canvas smoke test.
+
 This is not yet the whole P4.1 exit gate. Branch/loop/join semantics, data produced by effect nodes and integration of SymbolTable into a wider variable/function Graph language remain open. Python AST generation and worker execution have not started.
 
 ## 1. Purpose
