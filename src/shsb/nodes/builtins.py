@@ -13,20 +13,29 @@ from shsb.nodes.definitions import (
 from shsb.nodes.registry import NodeRegistry
 
 
-def create_builtin_registry() -> NodeRegistry:
-    execution_input = lambda pin_id, name: PinDefinition(
-        pin_id, name, PinDirection.INPUT, PinFamily.EXECUTION
-    )
-    execution_output = lambda pin_id, name: PinDefinition(
-        pin_id, name, PinDirection.OUTPUT, PinFamily.EXECUTION
-    )
-    data_input = lambda pin_id, name, required=True: PinDefinition(
+def __execution_input(pin_id: str, name: str) -> PinDefinition:
+    return PinDefinition(pin_id, name, PinDirection.INPUT, PinFamily.EXECUTION)
+
+
+def __execution_output(pin_id: str, name: str) -> PinDefinition:
+    return PinDefinition(pin_id, name, PinDirection.OUTPUT, PinFamily.EXECUTION)
+
+
+def __data_input(pin_id: str, name: str, *, required: bool = True) -> PinDefinition:
+    return PinDefinition(
         pin_id, name, PinDirection.INPUT, PinFamily.DATA, ANY, required=required
     )
-    data_output = lambda pin_id, name, descriptor=ANY: PinDefinition(
-        pin_id, name, PinDirection.OUTPUT, PinFamily.DATA, descriptor
-    )
 
+
+def __data_output(
+    pin_id: str,
+    name: str,
+    descriptor=ANY,
+) -> PinDefinition:
+    return PinDefinition(pin_id, name, PinDirection.OUTPUT, PinFamily.DATA, descriptor)
+
+
+def create_builtin_registry() -> NodeRegistry:
     definitions = [
         NodeDefinition(
             type_id="shsb.flow.start",
@@ -35,7 +44,7 @@ def create_builtin_registry() -> NodeRegistry:
             category="Flow",
             description="Entry point of a Blueprint module.",
             semantics=NodeSemantics.ENTRY,
-            output_pins=(execution_output("exec_out", "Exec Out"),),
+            output_pins=(_execution_output("exec_out", "Exec Out"),),
             lowering_key="start",
         ),
         NodeDefinition(
@@ -46,10 +55,10 @@ def create_builtin_registry() -> NodeRegistry:
             description="Write a value to standard output.",
             semantics=NodeSemantics.EFFECT,
             input_pins=(
-                execution_input("exec_in", "Exec In"),
-                data_input("value", "Value"),
+                _execution_input("exec_in", "Exec In"),
+                _data_input("value", "Value"),
             ),
-            output_pins=(execution_output("exec_out", "Exec Out"),),
+            output_pins=(_execution_output("exec_out", "Exec Out"),),
             lowering_key="print",
         ),
         NodeDefinition(
@@ -59,7 +68,7 @@ def create_builtin_registry() -> NodeRegistry:
             category="Values",
             description="A JSON-compatible literal value.",
             semantics=NodeSemantics.PURE_EXPRESSION,
-            output_pins=(data_output("value", "Value"),),
+            output_pins=(_data_output("value", "Value"),),
             lowering_key="literal",
             required_config_keys=frozenset({"value"}),
             allowed_config_keys=frozenset({"value"}),
@@ -71,7 +80,7 @@ def create_builtin_registry() -> NodeRegistry:
             category="Flow",
             description="Explicit end of a Blueprint execution path.",
             semantics=NodeSemantics.TERMINATOR,
-            input_pins=(execution_input("exec_in", "Exec In"),),
+            input_pins=(_execution_input("exec_in", "Exec In"),),
             lowering_key="end",
         ),
     ]
