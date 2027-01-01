@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QSettings, Qt, QTimer
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import (
     QDockWidget,
     QFileDialog,
+    QInputDialog,
     QMainWindow,
     QMessageBox,
     QPlainTextEdit,
@@ -20,9 +21,11 @@ from shsb.core.graph import GraphStore
 from shsb.desktop.canvas import CanvasScene, CanvasView, NodePalette
 from shsb.desktop.code_editor import CodeEditor
 from shsb.desktop.document_session import HybridDocumentSession
+from shsb.desktop.graph_export import graph_to_python_snapshot
 from shsb.desktop.node_inspector import NodeInspector
 from shsb.desktop.project_explorer import ProjectExplorer
 from shsb.desktop.theme import ThemeManager
+from shsb.desktop.welcome import WelcomePage
 
 
 class WorkspaceArea(QTabWidget):
@@ -35,7 +38,6 @@ class WorkspaceArea(QTabWidget):
         self.setMovable(True)
         self.tabCloseRequested.connect(self.close_tab)
         self.on_tab_close_requested = None
-        self.new_workspace()
 
     def new_workspace(self):
         view = CanvasView(parent=self)
@@ -51,6 +53,8 @@ class WorkspaceArea(QTabWidget):
         if self.count() <= 1:
             return
         widget = self.widget(index)
+        if widget.objectName() == "welcome_page":
+            return
         if self.on_tab_close_requested is not None:
             self.on_tab_close_requested(widget)
             return
@@ -69,10 +73,22 @@ class MainWindow(QMainWindow):
         self.graph_views: dict[str, CanvasView] = {}
         self._sync_timers: dict[str, QTimer] = {}
         self._inspector_scene = None
+        self._graph_previews: dict[int, QPlainTextEdit] = {}
+        self._graph_preview_sources: dict[QPlainTextEdit, CanvasView] = {}
+        self.settings = QSettings("SH-SB", "SH-SB")
+        self.setDockNestingEnabled(True)
 
         self.workspace = WorkspaceArea(self)
         self.workspace.on_tab_close_requested = self._close_workspace_tab
         self.setCentralWidget(self.workspace)
+        self.welcome_page = WelcomePage(self.workspace)
+        self.workspace.addTab(self.welcome_page, "Welcome")
+        self.workspace.setCurrentWidget(self.welcome_page)
+        self.welcome_page.openProjectRequested.connect(self.open_project)
+        self.welcome_page.openRecentProjectRequested.connect(self.open_project_path)
+        self.welcome_page.newProjectRequested.connect(self.create_project)
+        self.welcome_page.openFileRequested.connect(self.open_file_dialog)
+        self.welcome_page.newBlueprintRequested.connect(self.new_blueprint)
 
         self.project_explorer = ProjectExplorer()
         self.project_explorer.on_file_open = self.open_source_file
@@ -90,6 +106,7 @@ class MainWindow(QMainWindow):
 
         self.properties = NodeInspector()
         self.properties.on_name_changed = self._handle_node_rename
+        self.properties.on_open_source = self._open_node_source
         self.properties_dock = self._dock(
             "Inspector", self.properties, Qt.DockWidgetArea.RightDockWidgetArea
         )
@@ -105,8 +122,9 @@ class MainWindow(QMainWindow):
         self._sync_inspector()
         self._menus()
         self._toolbar()
-        self.statusBar().showMessage("Ready • Open a project or a Python file")
+        self.statusBar().showMessage("Ready • Open a project, a Python file or a Blueprint")
         self.theme = "dark"
+        self._restore_window_state()
 
     def _dock(self, title, widget, area):
         dock = QDockWidget(title, self)
@@ -115,6 +133,7 @@ class MainWindow(QMainWindow):
         dock.setFeatures(
             QDockWidget.DockWidgetFeature.DockWidgetMovable
             | QDockWidget.DockWidgetFeature.DockWidgetFloatable
+            | QDockWidget.DockWidgetFeature.DockWidgetClosable
         )
         self.addDockWidget(area, dock)
         return dock
@@ -131,9 +150,11 @@ class MainWindow(QMainWindow):
         file_menu = self.menuBar().addMenu("File")
         self._action(file_menu, "Open Project…", "Ctrl+Shift+O", self.open_project)
         self._action(file_menu, "Open File…", "Ctrl+O", self.open_file_dialog)
-        self._action(file_menu, "Open Graph…", "Ctrl+Shift+G", self.open_graph_dialog)
+        self._action(file_menu, "Open Blueprint…", "Ctrl+Shift+G", self.open_graph_dialog)
         self._action(file_menu, "Save", "Ctrl+S", self.save_current_file)
-        self._action(file_menu, "New Blueprint", "Ctrl+N", self.workspace.new_workspace)
+        self._action(file_menu, "Save Blueprint As JSON…", "Ctrl+Alt+S", self.save_graph_as_json)
+        self._action(file_menu, "Export Python Snapshot…", "Ctrl+Shift+E", self.export_graph_python)
+        self._action(file_menu, "New Blueprint", "Ctrl+N", self.new_blueprint)
         file_menu.addSeparator()
         self._action(file_menu, "Exit", "Alt+F4", self.close)
 
@@ -147,6 +168,10 @@ class MainWindow(QMainWindow):
             graph_menu, "Apply Blueprint to Code", "Ctrl+Shift+S", self.apply_blueprint_to_code
         )
         self._action(graph_menu, "Frame All Nodes", "Home", self.frame_all)
+
+        code_menu = self.menuBar().addMenu("Code")
+        self._action(code_menu, "Show Code", "F7", self.show_code_view)
+        self._action(code_menu, "Show Blueprint", "F8", self.show_blueprint_view)
 
         view_menu = self.menuBar().addMenu("View")
         theme_menu = view_menu.addMenu("Theme")
@@ -162,24 +187,23 @@ class MainWindow(QMainWindow):
         self._action(language_menu, "فارسی", "", lambda: self.set_language("fa"))
         panels = view_menu.addMenu("Panels")
         for dock in (self.project_dock, self.palette_dock, self.properties_dock, self.console_dock):
-            self._action(
-                panels,
-                dock.windowTitle(),
-                "",
-                lambda checked=False, target=dock: target.setVisible(not target.isVisible()),
-            )
+            panels.addAction(dock.toggleViewAction())
+        view_menu.addSeparator()
+        self._action(view_menu, "Reset Window Layout", "", self._reset_window_layout)
 
     def _toolbar(self):
         bar = QToolBar("Main Toolbar", self)
         bar.setObjectName("main_toolbar")
-        bar.setMovable(False)
+        bar.setMovable(True)
         self.addToolBar(bar)
         for label, callback in (
             ("Open Project", self.open_project),
             ("Open File", self.open_file_dialog),
             ("Save", self.save_current_file),
-            ("New Blueprint", self.workspace.new_workspace),
+            ("New Blueprint", self.new_blueprint),
             ("Add Node", self.add_node),
+            ("Code", self.show_code_view),
+            ("Blueprint", self.show_blueprint_view),
             ("Apply Blueprint", self.apply_blueprint_to_code),
         ):
             action = QAction(label, self)
@@ -190,35 +214,117 @@ class MainWindow(QMainWindow):
         directory = QFileDialog.getExistingDirectory(
             self, "Open Project", str(self.project_root or Path.home())
         )
-        if not directory:
-            return
+        if directory:
+            self.open_project_path(directory)
+
+    def open_project_path(self, directory):
         try:
-            self.project_root = Path(directory).resolve()
-            self.project_explorer.set_project(self.project_root)
+            root = Path(directory).expanduser().resolve()
+            if not root.is_dir():
+                raise NotADirectoryError(root)
+            self.project_root = root
+            self.project_explorer.set_project(root)
             self._refresh_editor_completions()
-            self.setWindowTitle("SH-SB — " + self.project_root.name)
-            self.console.appendPlainText("Opened project: " + str(self.project_root))
+            self.welcome_page.add_recent_project(root)
+            self.setWindowTitle("SH-SB — " + root.name)
+            self.console.appendPlainText("Opened project: " + str(root))
             self.statusBar().showMessage("Project opened", 2500)
+            self.workspace.setCurrentWidget(self.welcome_page)
         except (OSError, ValueError) as error:
             QMessageBox.critical(self, "Project open failed", str(error))
 
+    def create_project(self):
+        parent = QFileDialog.getExistingDirectory(
+            self, "Choose a location for the new project", str(self.project_root or Path.home())
+        )
+        if not parent:
+            return
+        name, accepted = QInputDialog.getText(self, "New Project", "Project name:")
+        if not accepted or not name.strip():
+            return
+        normalized = name.strip()
+        slug = "".join(char.lower() if char.isalnum() else "-" for char in normalized).strip("-")
+        if not slug:
+            QMessageBox.warning(self, "Invalid project name", "Choose a name containing letters or numbers.")
+            return
+        root = (Path(parent) / normalized).resolve()
+        try:
+            root.mkdir(parents=False, exist_ok=False)
+            (root / "main.py").write_text(
+                "def main() -> None:\\n    print('Hello from SH-SB')\\n\\n\\n"
+                "if __name__ == '__main__':\\n    main()\\n",
+                encoding="utf-8",
+                newline="",
+            )
+            (root / "pyproject.toml").write_text(
+                '[project]\\nname = "' + slug + '"\\nversion = "0.1.0"\\n'
+                'requires-python = ">=3.12"\\ndependencies = []\\n',
+                encoding="utf-8",
+                newline="",
+            )
+            self.open_project_path(root)
+            self.open_source_file(root / "main.py")
+        except (OSError, ValueError) as error:
+            QMessageBox.critical(self, "Project creation failed", str(error))
+
+    def new_blueprint(self):
+        view = self.workspace.new_workspace()
+        self.workspace.setCurrentWidget(view)
+        return view
+
+    def _restore_window_state(self):
+        geometry = self.settings.value("window/geometry")
+        state = self.settings.value("window/state")
+        if geometry:
+            self.restoreGeometry(geometry)
+        if state:
+            self.restoreState(state)
+        else:
+            self.resizeDocks(
+                [self.project_dock, self.palette_dock, self.properties_dock],
+                [270, 250, 300],
+                Qt.Orientation.Horizontal,
+            )
+
+    def _persist_window_state(self):
+        self.settings.setValue("window/geometry", self.saveGeometry())
+        self.settings.setValue("window/state", self.saveState())
+
+    def _reset_window_layout(self):
+        self.settings.remove("window/geometry")
+        self.settings.remove("window/state")
+        self.resize(1600, 1000)
+        for dock, area in (
+            (self.project_dock, Qt.DockWidgetArea.LeftDockWidgetArea),
+            (self.palette_dock, Qt.DockWidgetArea.LeftDockWidgetArea),
+            (self.properties_dock, Qt.DockWidgetArea.RightDockWidgetArea),
+            (self.console_dock, Qt.DockWidgetArea.BottomDockWidgetArea),
+        ):
+            self.addDockWidget(area, dock)
+            dock.show()
+        self.splitDockWidget(self.project_dock, self.palette_dock, Qt.Orientation.Vertical)
+        self.statusBar().showMessage("Window layout reset", 2500)
+
     def open_graph_dialog(self):
         path, _ = QFileDialog.getOpenFileName(
-            self,
-            "Open Blueprint Graph",
-            str(self.project_root or Path.home()),
-            "SH-SB Graph (*.json)",
+            self, "Open Blueprint Graph", str(self.project_root or Path.home()),
+            "SH-SB Blueprint (*.json)",
         )
-        if not path:
-            return
+        if path:
+            self.open_graph_path(path)
+
+    def open_graph_path(self, path):
         try:
-            graph = GraphStore.load(Path(path))
+            graph_path = Path(path).expanduser().resolve()
+            graph = GraphStore.load(graph_path)
             view = CanvasView(CanvasScene(graph), self.workspace)
-            index = self.workspace.addTab(view, Path(path).name + " • Blueprint")
+            index = self.workspace.addTab(view, graph_path.name + " • Blueprint")
             self.workspace.setCurrentIndex(index)
-            self.console.appendPlainText("Opened graph: " + path)
+            self.console.appendPlainText("Opened graph: " + str(graph_path))
+            return view
         except (OSError, ValueError) as error:
-            QMessageBox.critical(self, "Graph open failed", str(error))
+            QMessageBox.critical(self, "Blueprint open failed", str(error))
+            return None
 
     def _refresh_editor_completions(self):
         symbols = self.project_explorer.symbol_names()
@@ -237,6 +343,14 @@ class MainWindow(QMainWindow):
 
     def open_source_file(self, path: Path):
         path = path.resolve()
+        if path.suffix == ".json":
+            try:
+                graph = GraphStore.load(path)
+            except (OSError, ValueError):
+                graph = None
+            if graph is not None:
+                self.open_graph_path(path)
+                return
         if path.suffix != ".py":
             try:
                 editor = CodeEditor(path, self.workspace)
@@ -484,6 +598,9 @@ class MainWindow(QMainWindow):
 
     def save_current_file(self):
         widget = self.workspace.currentWidget()
+        if widget in self._graph_preview_sources:
+            self.export_graph_python()
+            return
         if isinstance(widget, CodeEditor):
             self._save_editor(widget)
             return
@@ -504,6 +621,133 @@ class MainWindow(QMainWindow):
                 self.console.appendPlainText("Saved graph: " + path)
             except (OSError, ValueError) as error:
                 QMessageBox.critical(self, "Graph save failed", str(error))
+
+    def _current_blueprint_view(self):
+        view = self.workspace.current_canvas()
+        if view is not None:
+            return view
+        widget = self.workspace.currentWidget()
+        if widget in self._graph_preview_sources:
+            return self._graph_preview_sources[widget]
+        return None
+
+    def save_graph_as_json(self):
+        view = self._current_blueprint_view()
+        if view is None:
+            self.statusBar().showMessage("Select a Blueprint tab first.", 2500)
+            return
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Save Blueprint Backup", str(self.project_root or Path.home()),
+            "SH-SB Blueprint (*.json)",
+        )
+        if not path:
+            return
+        destination = Path(path)
+        if destination.suffix.lower() != ".json":
+            destination = destination.with_suffix(".json")
+        try:
+            GraphStore.save(view.canvas_scene.graph, destination)
+            self.console.appendPlainText("Saved Blueprint backup: " + str(destination))
+            self.statusBar().showMessage("Blueprint JSON backup saved", 2500)
+        except (OSError, ValueError) as error:
+            QMessageBox.critical(self, "Blueprint backup failed", str(error))
+
+    def export_graph_python(self):
+        view = self._current_blueprint_view()
+        if view is None:
+            self.statusBar().showMessage("Select a Blueprint tab first.", 2500)
+            return
+        try:
+            source = graph_to_python_snapshot(view.canvas_scene.graph)
+        except ValueError as error:
+            QMessageBox.warning(self, "Python snapshot export blocked", str(error))
+            return
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Export Python Graph Snapshot", str(self.project_root or Path.home()),
+            "Python file (*.py)",
+        )
+        if not path:
+            return
+        destination = Path(path)
+        if destination.suffix.lower() != ".py":
+            destination = destination.with_suffix(".py")
+        try:
+            temporary = destination.with_name("." + destination.name + ".tmp")
+            temporary.write_text(source, encoding="utf-8", newline="")
+            temporary.replace(destination)
+            self.console.appendPlainText("Exported Python graph snapshot: " + str(destination))
+            self.statusBar().showMessage(
+                "Python snapshot exported (structure only; not executable graph code).", 5000
+            )
+        except OSError as error:
+            QMessageBox.critical(self, "Python export failed", str(error))
+
+    def show_code_view(self):
+        widget = self.workspace.currentWidget()
+        if isinstance(widget, CodeEditor):
+            return
+        view = self._current_blueprint_view()
+        if view is None:
+            self.statusBar().showMessage("Select a Code or Blueprint document first.", 2500)
+            return
+        if view.document_session is not None:
+            key = str(view.document_session.source_path)
+            editor = self.editors.get(key)
+            if editor is not None:
+                self.workspace.setCurrentWidget(editor)
+                return
+        preview = self._graph_previews.get(id(view))
+        if preview is None:
+            preview = QPlainTextEdit(self.workspace)
+            preview.setObjectName("graph_python_snapshot")
+            preview.setReadOnly(True)
+            preview.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
+            preview.setPlainText(graph_to_python_snapshot(view.canvas_scene.graph))
+            self._graph_previews[id(view)] = preview
+            self._graph_preview_sources[preview] = view
+            self.workspace.addTab(preview, "Python Snapshot")
+        else:
+            preview.setPlainText(graph_to_python_snapshot(view.canvas_scene.graph))
+        self.workspace.setCurrentWidget(preview)
+        self.statusBar().showMessage(
+            "Python snapshot view: graph structure only; executable code generation is Phase 4.",
+            6000,
+        )
+
+    def show_blueprint_view(self):
+        widget = self.workspace.currentWidget()
+        if isinstance(widget, CodeEditor):
+            key = str(widget.path.resolve())
+            view = self.graph_views.get(key)
+            if view is not None:
+                self.workspace.setCurrentWidget(view)
+                return
+        view = self._current_blueprint_view()
+        if view is not None:
+            self.workspace.setCurrentWidget(view)
+            return
+        self.statusBar().showMessage("No paired Blueprint document is open.", 2500)
+
+    def _open_node_source(self, node):
+        if node is None:
+            return
+        raw_path = node.metadata.get("source_path")
+        if not isinstance(raw_path, str) or not raw_path:
+            self.statusBar().showMessage("This node has no source-file reference.", 3000)
+            return
+        candidate = Path(raw_path)
+        if not candidate.is_absolute():
+            if self.project_root is None:
+                self.statusBar().showMessage("Open the owning project first.", 3000)
+                return
+            candidate = self.project_root / candidate
+        if not candidate.is_file() or candidate.suffix != ".py":
+            self.statusBar().showMessage("The node's Python source file is unavailable.", 3500)
+            return
+        self.open_source_file(candidate)
+        editor = self.editors.get(str(candidate.resolve()))
+        if editor is not None:
+            self.workspace.setCurrentWidget(editor)
 
     def _disconnect_inspector_scene(self):
         """Disconnect the inspector from the exact scene it previously observed."""
@@ -674,4 +918,5 @@ class MainWindow(QMainWindow):
                 event.ignore()
                 return
         self._disconnect_inspector_scene()
+        self._persist_window_state()
         event.accept()
