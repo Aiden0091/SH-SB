@@ -1,6 +1,6 @@
 """Versioned Node Definition contract. Definitions contain metadata, never serialized code."""
 
-from __future__ import annotations
+from __future__ import annotations  # noqa: I001
 
 import json
 from dataclasses import dataclass
