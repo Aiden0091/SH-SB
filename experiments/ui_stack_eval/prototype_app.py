@@ -1,4 +1,5 @@
 """Standalone UI-stack evaluation shell; not part of the SH-SB product app."""
+
 from __future__ import annotations
 
 import os
@@ -6,13 +7,24 @@ from pathlib import Path
 
 os.environ.setdefault("QT_PREFERRED_BINDING", "PySide6")
 
+from NodeGraphQt import BaseNode, NodeGraph, NodesPaletteWidget, PropertiesBinWidget
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction, QFont
 from PySide6.QtWidgets import (
-    QApplication, QDockWidget, QFileDialog, QHBoxLayout, QLabel, QMainWindow,
-    QMessageBox, QPlainTextEdit, QPushButton, QTabWidget, QToolBar, QVBoxLayout, QWidget,
+    QApplication,
+    QDockWidget,
+    QFileDialog,
+    QHBoxLayout,
+    QLabel,
+    QMainWindow,
+    QMessageBox,
+    QPlainTextEdit,
+    QPushButton,
+    QTabWidget,
+    QToolBar,
+    QVBoxLayout,
+    QWidget,
 )
-from NodeGraphQt import BaseNode, NodeGraph, NodesPaletteWidget, PropertiesBinWidget
 
 from shsb.desktop.code_editor import CodeEditor
 from shsb.desktop.project_explorer import ProjectExplorer
@@ -31,7 +43,9 @@ class SHSBPrototypeNode(BaseNode):
         self.add_output("Exec Out", color=(225, 231, 239), multi_output=True)
         self.add_output("Result", color=(85, 198, 164), multi_output=True)
         self.add_text_input(
-            "expression", label="Value", text="42",
+            "expression",
+            label="Value",
+            text="42",
             placeholder_text="Python expression",
             tooltip="Prototype input value; no code is executed.",
         )
@@ -119,9 +133,7 @@ class PrototypeMainWindow(QMainWindow):
         self.output.setObjectName("prototype_output")
         self.output.setFont(QFont("Cascadia Code", 9))
         self.output.appendPlainText("UI Stack Evaluation ready.")
-        self.output_dock = self._dock(
-            "Output", self.output, Qt.DockWidgetArea.BottomDockWidgetArea
-        )
+        self.output_dock = self._dock("Output", self.output, Qt.DockWidgetArea.BottomDockWidgetArea)
 
         self.welcome = WelcomePage(
             self.open_project_dialog, self.open_file_dialog, self.create_blueprint
@@ -275,15 +287,21 @@ class PrototypeMainWindow(QMainWindow):
 
         source = graph.create_node(
             "io.shsb.prototype.SHSBPrototypeNode",
-            name="Input / Source", pos=(40, 160), color="#244d68",
+            name="Input / Source",
+            pos=(40, 160),
+            color="#244d68",
         )
         operation = graph.create_node(
             "io.shsb.prototype.SHSBPrototypeNode",
-            name="Python Function", pos=(400, 160), color="#354b72",
+            name="Python Function",
+            pos=(400, 160),
+            color="#354b72",
         )
         output = graph.create_node(
             "io.shsb.prototype.SHSBPrototypeNode",
-            name="Output", pos=(760, 160), color="#225347",
+            name="Output",
+            pos=(760, 160),
+            color="#225347",
         )
         source.output(0).connect_to(operation.input(0))
         source.output(1).connect_to(operation.input(1))
@@ -324,9 +342,13 @@ class PrototypeMainWindow(QMainWindow):
             return
         if widget in self._editors.values() and widget.is_modified:
             choice = QMessageBox.question(
-                self, "Unsaved changes", f"Save {widget.path.name} before closing?",
-                QMessageBox.StandardButton.Save | QMessageBox.StandardButton.Discard
-                | QMessageBox.StandardButton.Cancel, QMessageBox.StandardButton.Save,
+                self,
+                "Unsaved changes",
+                f"Save {widget.path.name} before closing?",
+                QMessageBox.StandardButton.Save
+                | QMessageBox.StandardButton.Discard
+                | QMessageBox.StandardButton.Cancel,
+                QMessageBox.StandardButton.Save,
             )
             if choice == QMessageBox.StandardButton.Cancel:
                 return
@@ -343,9 +365,13 @@ class PrototypeMainWindow(QMainWindow):
             if not editor.is_modified:
                 continue
             choice = QMessageBox.question(
-                self, "Unsaved changes", f"Save {editor.path.name} before exiting?",
-                QMessageBox.StandardButton.Save | QMessageBox.StandardButton.Discard
-                | QMessageBox.StandardButton.Cancel, QMessageBox.StandardButton.Save,
+                self,
+                "Unsaved changes",
+                f"Save {editor.path.name} before exiting?",
+                QMessageBox.StandardButton.Save
+                | QMessageBox.StandardButton.Discard
+                | QMessageBox.StandardButton.Cancel,
+                QMessageBox.StandardButton.Save,
             )
             if choice == QMessageBox.StandardButton.Cancel:
                 event.ignore()

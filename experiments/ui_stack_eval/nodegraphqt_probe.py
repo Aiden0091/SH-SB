@@ -1,4 +1,5 @@
 """Isolated NodeGraphQt + PySide6 compatibility and feature probe."""
+
 from __future__ import annotations
 
 import json
@@ -9,9 +10,9 @@ from pathlib import Path
 os.environ.setdefault("QT_PREFERRED_BINDING", "PySide6")
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+from NodeGraphQt import VERSION, BaseNode, NodeGraph
 from PySide6.QtWidgets import QApplication
 from Qt import __binding__ as qt_binding
-from NodeGraphQt import BaseNode, NodeGraph, VERSION
 
 
 class SHSBExecutionNode(BaseNode):

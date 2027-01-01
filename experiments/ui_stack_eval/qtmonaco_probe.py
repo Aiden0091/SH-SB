@@ -3,6 +3,7 @@
 This probe does not copy or modify QTMonaco source. It replaces only the package's
 module-level host lookup in this experiment process to avoid its POSIX supervisor.
 """
+
 from __future__ import annotations
 
 import json
