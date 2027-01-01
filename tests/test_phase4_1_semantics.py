@@ -6,9 +6,7 @@ from shsb.nodes.builtins import create_builtin_registry
 
 def build_linear_graph(*values):
     registry = create_builtin_registry()
-    definitions = {
-        item.type_id: item for item in registry.definitions()
-    }
+    definitions = {item.type_id: item for item in registry.definitions()}
     graph = Graph()
     start = definitions["shsb.flow.start"].instantiate()
     end = definitions["shsb.flow.end"].instantiate()
@@ -77,8 +75,7 @@ def test_semantic_validator_rejects_unconnected_required_data_input():
     result = GraphSemanticValidator(registry).validate(graph)
 
     assert any(
-        item.code == DiagnosticCode.NODE_PIN_CONTRACT_MISMATCH
-        and item.node_id == printer.id
+        item.code == DiagnosticCode.NODE_PIN_CONTRACT_MISMATCH and item.node_id == printer.id
         for item in result.errors
     )
 
@@ -122,8 +119,7 @@ def test_semantic_validator_detects_execution_cycle():
     result = GraphSemanticValidator(registry).validate(graph)
 
     assert any(
-        item.code == DiagnosticCode.EXECUTION_CYCLE
-        and item.severity is Severity.ERROR
+        item.code == DiagnosticCode.EXECUTION_CYCLE and item.severity is Severity.ERROR
         for item in result.errors
     )
 
@@ -131,7 +127,8 @@ def test_semantic_validator_detects_execution_cycle():
 def test_semantic_validator_rejects_execution_data_family_mismatch():
     graph, registry, _, print_nodes, _, _ = build_linear_graph("hello")
     edge = next(
-        edge for edge in graph.connections.values()
+        edge
+        for edge in graph.connections.values()
         if edge.target_node_id == print_nodes[0].id and edge.target_pin_id == "value"
     )
     edge.source_pin_id = "exec_out"
