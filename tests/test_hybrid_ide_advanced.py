@@ -346,7 +346,7 @@ def test_source_refresh_preserves_user_nodes_and_valid_connections(qapp, tmp_pat
         for node in session.graph.nodes.values()
         if node.metadata.get("kind") == "function_definition"
     )
-    value = Node.create("User value", 120, 300, "any")
+    value = Node.create("User value", 120, 300, "int")
     value.metadata = {"kind": "value", "expression": "42"}
     session.commands.execute(lambda graph: graph.add_node(value))
     edge = Connection.create((value.id, "out"), (definition.id, "arg_0"))
@@ -430,7 +430,7 @@ def test_blueprint_generation_preserves_crlf_and_python_parameter_kinds(qapp, tm
     for index, pin in enumerate(pin for pin in reference.inputs if pin.data_type != "exec"):
         if pin.name not in expressions:
             continue
-        value = Node.create(pin.name, 100 + index * 40, 400, "any")
+        value = Node.create(pin.name, 100 + index * 40, 400, pin.data_type)
         value.metadata = {"kind": "value", "expression": expressions[pin.name]}
         session.graph.add_node(value)
         session.graph.add_connection(
