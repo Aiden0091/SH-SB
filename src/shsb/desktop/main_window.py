@@ -63,7 +63,9 @@ class WorkspaceArea(QTabWidget):
 
 
 class MainWindow(QMainWindow):
-    def __init__(self):
+    WINDOW_LAYOUT_VERSION = 2
+
+    def __init__(self, settings: QSettings | None = None):
         super().__init__()
         self.setWindowTitle("SH-SB — Hybrid Python IDE")
         self.resize(1600, 1000)
@@ -78,7 +80,7 @@ class MainWindow(QMainWindow):
         self._welcome_dock_visibility: dict[QDockWidget, bool] | None = None
         self._welcome_toolbar_visible = True
         self._welcome_status_visible = True
-        self.settings = QSettings("SH-SB", "SH-SB")
+        self.settings = settings or QSettings("SH-SB", "SH-SB")
         self.setDockNestingEnabled(True)
 
         self.workspace = WorkspaceArea(self)
@@ -298,13 +300,21 @@ class MainWindow(QMainWindow):
 
     def _restore_window_state(self):
         geometry = self.settings.value("window/geometry")
+        layout_version = self.settings.value("window/layout_version", 0, type=int)
         state = self.settings.value("window/state")
+
+        # Older releases could persist Welcome's temporary hidden docks as the editor layout.
+        # Discard that one-time legacy state and establish a usable editor default.
+        if layout_version < self.WINDOW_LAYOUT_VERSION:
+            self.settings.remove("window/state")
+            state = None
+            self.settings.setValue("window/layout_version", self.WINDOW_LAYOUT_VERSION)
+
         if geometry:
             self.restoreGeometry(geometry)
         if state:
             self.restoreState(state)
         else:
-            # Establish a visible editor layout before the Welcome presentation hides it.
             for dock in self._workspace_docks():
                 dock.show()
             self.main_toolbar.show()
@@ -330,6 +340,7 @@ class MainWindow(QMainWindow):
         if showing_welcome:
             if self._welcome_dock_visibility is None:
                 # Persist the editor layout before hiding docks for the Welcome page.
+                self.settings.setValue("window/layout_version", self.WINDOW_LAYOUT_VERSION)
                 self.settings.setValue("window/state", self.saveState())
                 self._welcome_dock_visibility = {
                     dock: not dock.isHidden() for dock in self._workspace_docks()
@@ -351,6 +362,7 @@ class MainWindow(QMainWindow):
 
     def _persist_window_state(self):
         self.settings.setValue("window/geometry", self.saveGeometry())
+        self.settings.setValue("window/layout_version", self.WINDOW_LAYOUT_VERSION)
         # Do not persist Welcome's temporary hidden-dock presentation as editor layout.
         if self.workspace.currentWidget() is not self.welcome_page:
             self.settings.setValue("window/state", self.saveState())
@@ -358,6 +370,7 @@ class MainWindow(QMainWindow):
     def _reset_window_layout(self):
         self.settings.remove("window/geometry")
         self.settings.remove("window/state")
+        self.settings.setValue("window/layout_version", self.WINDOW_LAYOUT_VERSION)
         self.resize(1600, 1000)
         for dock, area in (
             (self.project_dock, Qt.DockWidgetArea.LeftDockWidgetArea),
