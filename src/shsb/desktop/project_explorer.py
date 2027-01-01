@@ -1,9 +1,11 @@
 """Project tree with safe AST indexing and drag payloads."""
 
 from __future__ import annotations
+
 import ast
 import json
 from pathlib import Path
+
 from PySide6.QtCore import QMimeData, Qt
 from PySide6.QtGui import QDrag
 from PySide6.QtWidgets import QTreeWidget, QTreeWidgetItem

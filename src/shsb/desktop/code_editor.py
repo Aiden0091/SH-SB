@@ -10,7 +10,7 @@ import re
 import tempfile
 from pathlib import Path
 
-from PySide6.QtCore import QRect, QSize, Qt, QStringListModel
+from PySide6.QtCore import QRect, QSize, QStringListModel, Qt
 from PySide6.QtGui import (
     QColor,
     QFont,

@@ -9,7 +9,6 @@ from pathlib import Path
 
 from shsb.core.graph import CommandStack, Graph, GraphStore, Node, Pin, PinDirection
 
-
 START_MARKER = "# <shsb:generated-imports-and-calls>"
 END_MARKER = "# </shsb:generated-imports-and-calls>"
 

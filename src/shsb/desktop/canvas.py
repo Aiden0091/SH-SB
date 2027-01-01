@@ -4,8 +4,9 @@ import json
 from uuid import uuid4
 
 from PySide6.QtCore import QMimeData, QPoint, QPointF, Qt, Signal
-from PySide6.QtGui import QBrush, QColor, QDrag, QPainter, QPainterPath, QPen, QShortcut, QPolygonF
+from PySide6.QtGui import QBrush, QColor, QDrag, QPainter, QPainterPath, QPen, QPolygonF, QShortcut
 from PySide6.QtWidgets import (
+    QCompleter,
     QGraphicsEllipseItem,
     QGraphicsItem,
     QGraphicsPathItem,
@@ -13,10 +14,9 @@ from PySide6.QtWidgets import (
     QGraphicsScene,
     QGraphicsTextItem,
     QGraphicsView,
+    QLineEdit,
     QListWidget,
     QListWidgetItem,
-    QCompleter,
-    QLineEdit,
     QMenu,
     QStringListModel,
     QWidget,

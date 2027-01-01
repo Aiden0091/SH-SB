@@ -1,8 +1,8 @@
-from pathlib import Path
 from PySide6.QtCore import Qt
-from shsb.desktop.project_explorer import PROJECT_ITEM_MIME, ProjectExplorer
-from shsb.desktop.node_inspector import NodeInspector
+
 from shsb.core.graph import Node
+from shsb.desktop.node_inspector import NodeInspector
+from shsb.desktop.project_explorer import PROJECT_ITEM_MIME, ProjectExplorer
 
 
 def test_project_explorer_indexes_python_functions_and_classes(qapp, tmp_path):
