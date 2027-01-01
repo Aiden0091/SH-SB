@@ -579,3 +579,37 @@ def test_discarding_modified_document_reloads_disk_source_before_closing(
     assert source.read_text(encoding="utf-8") == original_source
     assert key not in window.sessions
     window.close()
+
+
+def test_inspector_binding_follows_active_workspace_scene_without_stale_slots(qapp, tmp_path):
+    window = MainWindow()
+    first_view = window.workspace.current_canvas()
+    assert first_view is not None
+    first_scene = first_view.canvas_scene
+    assert window._inspector_scene is first_scene
+
+    first_node = first_scene.add_node(QPointF(100, 120), "First workspace node")
+    first_scene.node_items[first_node.id].setSelected(True)
+    qapp.processEvents()
+    assert window.properties.title.text() == "First workspace node"
+
+    second_view = window.workspace.new_workspace()
+    second_scene = second_view.canvas_scene
+    qapp.processEvents()
+    assert window._inspector_scene is second_scene
+
+    second_node = second_scene.add_node(QPointF(200, 180), "Second workspace node")
+    second_scene.node_items[second_node.id].setSelected(True)
+    qapp.processEvents()
+    assert window.properties.title.text() == "Second workspace node"
+
+    window.workspace.setCurrentWidget(first_view)
+    qapp.processEvents()
+    assert window._inspector_scene is first_scene
+    assert window.properties.title.text() == "First workspace node"
+
+    window.workspace.setCurrentWidget(second_view)
+    qapp.processEvents()
+    assert window._inspector_scene is second_scene
+    assert window.properties.title.text() == "Second workspace node"
+    window.close()

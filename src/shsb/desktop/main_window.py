@@ -68,6 +68,7 @@ class MainWindow(QMainWindow):
         self.editors: dict[str, CodeEditor] = {}
         self.graph_views: dict[str, CanvasView] = {}
         self._sync_timers: dict[str, QTimer] = {}
+        self._inspector_scene = None
 
         self.workspace = WorkspaceArea(self)
         self.workspace.on_tab_close_requested = self._close_workspace_tab
@@ -101,6 +102,7 @@ class MainWindow(QMainWindow):
             "Output", self.console, Qt.DockWidgetArea.BottomDockWidgetArea
         )
         self.workspace.currentChanged.connect(self._sync_inspector)
+        self._sync_inspector()
         self._menus()
         self._toolbar()
         self.statusBar().showMessage("Ready • Open a project or a Python file")
@@ -503,16 +505,30 @@ class MainWindow(QMainWindow):
             except (OSError, ValueError) as error:
                 QMessageBox.critical(self, "Graph save failed", str(error))
 
+    def _disconnect_inspector_scene(self):
+        """Disconnect the inspector from the exact scene it previously observed."""
+        previous_scene = self._inspector_scene
+        self._inspector_scene = None
+        if previous_scene is None:
+            return
+        try:
+            previous_scene.selectionChanged.disconnect(self._inspect_selection)
+        except (RuntimeError, TypeError):
+            # The view may already have scheduled its Qt scene for deletion.
+            pass
+
     def _sync_inspector(self, index=None):
         view = self.workspace.current_canvas()
         if view is None:
+            self._disconnect_inspector_scene()
             self.properties.inspect(None)
             return
-        try:
-            view.canvas_scene.selectionChanged.disconnect(self._inspect_selection)
-        except (RuntimeError, TypeError):
-            pass
-        view.canvas_scene.selectionChanged.connect(self._inspect_selection)
+
+        scene = view.canvas_scene
+        if scene is not self._inspector_scene:
+            self._disconnect_inspector_scene()
+            self._inspector_scene = scene
+            scene.selectionChanged.connect(self._inspect_selection)
         self._inspect_selection()
 
     def _inspect_selection(self):
@@ -657,4 +673,5 @@ class MainWindow(QMainWindow):
                 QMessageBox.critical(self, "Blueprint save failed", str(error))
                 event.ignore()
                 return
+        self._disconnect_inspector_scene()
         event.accept()
