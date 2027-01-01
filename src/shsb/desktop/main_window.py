@@ -243,13 +243,26 @@ class MainWindow(QMainWindow):
         if not accepted or not name.strip():
             return
         normalized = name.strip()
-        slug = "".join(char.lower() if char.isalnum() else "-" for char in normalized).strip("-")
-        if not slug:
+        if (
+            normalized in {".", ".."}
+            or Path(normalized).name != normalized
+            or "/" in normalized
+            or "\\" in normalized
+        ):
             QMessageBox.warning(
-                self, "Invalid project name", "Choose a name containing letters or numbers."
+                self, "Invalid project name", "Use a project name without path separators."
             )
             return
-        root = (Path(parent) / normalized).resolve()
+        slug = "".join(
+            char.lower() if char.isascii() and char.isalnum() else "-" for char in normalized
+        ).strip("-")
+        if not slug:
+            slug = "shsb-project"
+        parent_path = Path(parent).resolve()
+        root = (parent_path / normalized).resolve()
+        if root.parent != parent_path:
+            QMessageBox.warning(self, "Invalid project name", "Project must stay inside the chosen folder.")
+            return
         try:
             root.mkdir(parents=False, exist_ok=False)
             (root / "main.py").write_text(
