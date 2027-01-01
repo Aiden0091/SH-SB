@@ -1,6 +1,7 @@
 from PySide6.QtCore import QPointF
 from PySide6.QtWidgets import QDockWidget, QGraphicsTextItem
 
+from shsb.desktop.canvas import CanvasView
 from shsb.desktop.main_window import MainWindow
 from shsb.desktop.theme import ThemeManager
 
@@ -66,15 +67,31 @@ def test_desktop_shell_starts_on_welcome_and_opens_blueprint(qapp):
     window.close()
 
 
-def test_project_open_switches_welcome_to_project_context(qapp, tmp_path):
+def test_project_open_switches_welcome_to_project_context(qapp, tmp_path, monkeypatch):
     window = MainWindow()
     window.open_project_path(tmp_path)
     assert window.project_root == tmp_path.resolve()
-    assert window.workspace.currentWidget() is window.welcome_page
+    assert window.workspace.currentWidget() is not window.welcome_page
+    assert isinstance(window.workspace.currentWidget(), CanvasView)
+    assert window.workspace.tabText(window.workspace.currentIndex()) == tmp_path.name + " • Workspace"
+    assert all(not dock.isHidden() for dock in window._workspace_docks())
+    assert not window.main_toolbar.isHidden()
     assert any(
         window.welcome_page.recent_projects.item(index).data(256) == str(tmp_path.resolve())
         for index in range(window.welcome_page.recent_projects.count())
     )
+
+    # The toolbar action uses the same project-open path and must not return to Welcome.
+    second = tmp_path / "second-project"
+    second.mkdir()
+    monkeypatch.setattr(
+        "shsb.desktop.main_window.QFileDialog.getExistingDirectory",
+        lambda *_args: str(second),
+    )
+    window.workspace.setCurrentWidget(window.welcome_page)
+    window.main_toolbar.actions()[0].trigger()
+    assert window.project_root == second.resolve()
+    assert window.workspace.currentWidget() is not window.welcome_page
     window.close()
 
 
@@ -118,3 +135,31 @@ def test_theme_switch(qapp):
     ThemeManager.apply(qapp, "light")
     ThemeManager.apply(qapp, "dark")
     assert qapp.styleSheet()
+
+
+
+def test_canvas_overlays_stay_pinned_when_canvas_scrolls_and_resizes(qapp):
+    view = CanvasView()
+    view.resize(900, 650)
+    view.show()
+    qapp.processEvents()
+
+    assert view.minimap.parentWidget() is view
+    assert view.search_overlay.parentWidget() is view
+    initial_minimap_position = view.minimap.pos()
+    initial_search_position = view.search_overlay.pos()
+
+    view.horizontalScrollBar().setValue(view.horizontalScrollBar().maximum())
+    view.verticalScrollBar().setValue(view.verticalScrollBar().maximum())
+    qapp.processEvents()
+
+    assert view.minimap.pos() == initial_minimap_position
+    assert view.search_overlay.pos() == initial_search_position
+
+    view.resize(1100, 760)
+    qapp.processEvents()
+    viewport_rect = view.viewport().geometry()
+    assert view.minimap.x() == viewport_rect.x() + viewport_rect.width() - view.minimap.width() - 12
+    assert view.minimap.y() == viewport_rect.y() + viewport_rect.height() - view.minimap.height() - 12
+    assert view.minimap.pos() != initial_minimap_position
+    view.close()
