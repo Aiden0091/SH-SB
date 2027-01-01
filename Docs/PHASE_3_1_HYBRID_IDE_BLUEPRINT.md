@@ -57,8 +57,9 @@ Every standard Blueprint node has two separate pin families:
 
 Domain validation is mandatory:
 - execution connects only to execution;
-- data connects only to data with exactly the same declared type;
-- Data pins connect only when their declared type strings match exactly; `any` is not a wildcard;
+- data connects only to data, regardless of Python annotation;
+- Python annotations are descriptive hints, not runtime connection restrictions; `int`, `float`, `str`, `bool` and `any` data pins may connect to one another;
+- execution pins remain a separate family and cannot connect to data pins;
 - incompatible concrete data types are rejected.
 
 Function definitions and project function references expose execution pins plus typed parameter pins and a typed return pin. Function references retain their stable source-file and symbol identity.
