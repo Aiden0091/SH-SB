@@ -327,6 +327,9 @@ class Graph:
                 ]
 
             node_id = str(raw["id"])
+            raw_metadata = raw.get("metadata", {})
+            if not isinstance(raw_metadata, dict):
+                raise GraphValidationError(f"Node {node_id} metadata must be an object")
             expected_group_ids[node_id] = raw.get("group_id")
             graph.add_node(
                 Node(

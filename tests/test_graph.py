@@ -128,3 +128,44 @@ def test_graph_rejects_duplicate_pin_ids_and_orphan_group_references():
     data["nodes"][0]["group_id"] = "missing-group"
     with pytest.raises(GraphValidationError, match="group reference"):
         Graph.from_dict(data)
+
+
+def test_node_metadata_survives_graph_store_round_trip(tmp_path):
+    graph = Graph()
+    node = Node.create("External function", data_type="callable")
+    node.metadata = {
+        "kind": "function_reference",
+        "import_path": "services.math_ops",
+        "symbol": "multiply",
+        "parameters": ["left", "right"],
+        "defaults": {"right": "2"},
+    }
+    graph.add_node(node)
+
+    path = tmp_path / "metadata.graph.json"
+    GraphStore.save(graph, path)
+    restored = GraphStore.load(path)
+
+    assert restored.nodes[node.id].metadata == node.metadata
+    assert restored.to_dict() == graph.to_dict()
+
+
+def test_graph_rejects_non_object_node_metadata():
+    graph = Graph()
+    node = Node.create("Metadata")
+    payload = graph.to_dict()
+    payload["nodes"] = [node.__dict__] if hasattr(node, "__dict__") else [
+        {
+            "id": node.id,
+            "name": node.name,
+            "x": node.x,
+            "y": node.y,
+            "group_id": None,
+            "inputs": [{"id": "in", "name": "Input", "direction": "input"}],
+            "outputs": [{"id": "out", "name": "Output", "direction": "output"}],
+            "metadata": ["not", "an", "object"],
+        }
+    ]
+
+    with pytest.raises(GraphValidationError, match="metadata must be an object"):
+        Graph.from_dict(payload)
