@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from shsb.ir.types import TypeDescriptor
+from .types import TypeDescriptor
 
 
 IR_VERSION = 1
