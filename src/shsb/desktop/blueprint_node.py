@@ -1,9 +1,9 @@
-"""Blueprint-style node visuals with separate execution and data pin lanes."""
+"""Polished, typed Blueprint node cards for the SH-SB canvas."""
 
 from __future__ import annotations
 
 from PySide6.QtCore import QPointF, Qt
-from PySide6.QtGui import QBrush, QColor, QPainter, QPen
+from PySide6.QtGui import QBrush, QColor, QFont, QFontMetrics, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
     QGraphicsEllipseItem,
     QGraphicsItem,
@@ -13,169 +13,242 @@ from PySide6.QtWidgets import (
 
 from shsb.core.graph import Node
 
-NODE_WIDTH = 236.0
-DATA_ROW_HEIGHT = 25.0
+NODE_WIDTH = 260.0
+HEADER_HEIGHT = 58.0
+EXEC_LANE_HEIGHT = 34.0
+DATA_ROW_HEIGHT = 30.0
+LABEL_WIDTH = 104.0
 
 
 class BlueprintNodeItem(QGraphicsRectItem):
-    """Visual node: execution pins on the top lane and typed data pins on both sides."""
+    """A named node card with a header, execution lane and typed data rows."""
+
+    TYPE_COLORS = {
+        "any": ("#35475d", "#9eafc3"),
+        "bool": ("#584522", "#e6b85f"),
+        "int": ("#174a69", "#58c4ee"),
+        "float": ("#49396b", "#bea5fa"),
+        "str": ("#175447", "#65d6b4"),
+        "module": ("#24506a", "#69c5e9"),
+        "function": ("#344e7b", "#9bbaff"),
+        "function_definition": ("#344e7b", "#9bbaff"),
+        "callable": ("#563b78", "#d0adff"),
+        "asset": ("#465361", "#b4c1ce"),
+    }
+    PIN_COLORS = {
+        "any": "#aabbd0",
+        "bool": "#e6b85f",
+        "int": "#58c4ee",
+        "float": "#bea5fa",
+        "str": "#65d6b4",
+        "exec": "#eef3fa",
+    }
 
     def __init__(self, node: Node) -> None:
         self.node_id = node.id
-        self.data_type = node.metadata.get(
-            "node_type",
-            next((pin.data_type for pin in node.inputs if pin.data_type != "exec"), "any"),
+        self.data_type = str(
+            node.metadata.get(
+                "node_type",
+                next((pin.data_type for pin in node.inputs if pin.data_type != "exec"), "any"),
+            )
         )
         self.exec_inputs = [pin for pin in node.inputs if pin.data_type == "exec"]
         self.exec_outputs = [pin for pin in node.outputs if pin.data_type == "exec"]
         self.data_inputs = [pin for pin in node.inputs if pin.data_type != "exec"]
         self.data_outputs = [pin for pin in node.outputs if pin.data_type != "exec"]
+        self.body_top = HEADER_HEIGHT + EXEC_LANE_HEIGHT
         rows = max(len(self.data_inputs), len(self.data_outputs), 1)
-        self.header_height = 58.0
-        self.flow_lane_height = 34.0 if self.exec_inputs or self.exec_outputs else 0.0
-        self.body_top = self.header_height + self.flow_lane_height
-        height = self.body_top + rows * DATA_ROW_HEIGHT + 13.0
+        height = self.body_top + rows * DATA_ROW_HEIGHT + 12.0
         super().__init__(0.0, 0.0, NODE_WIDTH, height)
 
         self.setPos(node.x, node.y)
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable)
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable)
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemSendsGeometryChanges)
+        self.setCacheMode(QGraphicsItem.CacheMode.DeviceCoordinateCache)
         self.setZValue(1)
 
-        colors = {
-            "any": ("#334155", "#9aaec5"),
-            "bool": ("#5a4320", "#edb85b"),
-            "int": ("#163f5b", "#50bce8"),
-            "float": ("#44345f", "#b79af3"),
-            "str": ("#18483f", "#5bc9a7"),
-            "module": ("#23465c", "#58b9df"),
-            "function": ("#2e4770", "#8bb2f4"),
-            "function_definition": ("#2e4770", "#8bb2f4"),
-            "callable": ("#4b3768", "#c3a0ff"),
-            "asset": ("#45515e", "#aab7c5"),
-        }
-        self.header_color, self.accent_color = colors.get(self.data_type, colors["any"])
-        self.setBrush(QBrush(QColor("#1d2733")))
-        self.setPen(QPen(QColor("#40546b"), 1.1))
+        self.header_color, self.accent_color = self.TYPE_COLORS.get(
+            self.data_type, self.TYPE_COLORS["any"]
+        )
+        self.setBrush(QBrush(QColor("#17212d")))
+        self.setPen(QPen(QColor("#40546a"), 1.2))
 
-        title = QGraphicsTextItem(node.name, self)
-        title.setDefaultTextColor(QColor("#f3f6fb"))
-        title.setFont(self._font(10, True))
-        title.setPos(12, 8)
-        title.setTextWidth(NODE_WIDTH - 24)
+        self.title_item = self._add_text(
+            self._elide(node.name, 174, 10, True),
+            QPointF(14, 8),
+            174,
+            10,
+            "#f5f8fc",
+            bold=True,
+        )
+        self.title_item.setData(1, "node-title")
+        self.type_item = self._add_text(
+            self._elide(self.data_type.upper(), 62, 7, True),
+            QPointF(NODE_WIDTH - 78, 11),
+            62,
+            7,
+            self.accent_color,
+            bold=True,
+        )
+        self.type_item.setData(1, "node-type")
 
         signature = node.metadata.get("signature")
         if isinstance(signature, str) and signature:
-            subtitle = QGraphicsTextItem(signature, self)
-            subtitle.setDefaultTextColor(QColor("#c0cad8"))
-            subtitle.setFont(self._font(8, False))
-            subtitle.setPos(12, 28)
-            subtitle.setTextWidth(NODE_WIDTH - 24)
+            self.signature_item = self._add_text(
+                self._elide(signature, NODE_WIDTH - 28, 8, False),
+                QPointF(14, 31),
+                NODE_WIDTH - 28,
+                8,
+                "#c3cfdd",
+            )
+        else:
+            self.signature_item = None
 
         self.pins: dict[str, QPointF] = {}
+        self.pin_labels: dict[str, QGraphicsTextItem] = {}
+
         if self.exec_inputs:
             self._add_pin(
                 self.exec_inputs[0],
-                QPointF(40, self.header_height + self.flow_lane_height / 2),
-                "EXEC",
-                QColor("#e5edf7"),
-                label_side="above",
+                QPointF(12, HEADER_HEIGHT + EXEC_LANE_HEIGHT / 2),
+                "exec",
+                label_side="exec-input",
             )
         if self.exec_outputs:
             self._add_pin(
                 self.exec_outputs[0],
-                QPointF(NODE_WIDTH - 40, self.header_height + self.flow_lane_height / 2),
-                "EXEC",
-                QColor("#e5edf7"),
-                label_side="above",
+                QPointF(NODE_WIDTH - 12, HEADER_HEIGHT + EXEC_LANE_HEIGHT / 2),
+                "exec",
+                label_side="exec-output",
             )
 
         for index, pin in enumerate(self.data_inputs):
-            y = self.body_top + 12 + index * DATA_ROW_HEIGHT
-            self._add_pin(
-                pin, QPointF(0, y), pin.data_type, self._pin_color(pin.data_type), "right"
-            )
+            y = self.body_top + 15 + index * DATA_ROW_HEIGHT
+            self._add_pin(pin, QPointF(0, y), pin.data_type, label_side="data-input")
+
         for index, pin in enumerate(self.data_outputs):
-            y = self.body_top + 12 + index * DATA_ROW_HEIGHT
-            self._add_pin(
-                pin, QPointF(NODE_WIDTH, y), pin.data_type, self._pin_color(pin.data_type), "left"
-            )
+            y = self.body_top + 15 + index * DATA_ROW_HEIGHT
+            self._add_pin(pin, QPointF(NODE_WIDTH, y), pin.data_type, label_side="data-output")
 
         self.setToolTip(f"{node.name}\nType: {self.data_type}\nID: {node.id}")
 
     @staticmethod
-    def _font(size: int, bold: bool):
-        from PySide6.QtGui import QFont
-
+    def _font(size: int, bold: bool) -> QFont:
         font = QFont("Segoe UI", size)
         font.setBold(bold)
         return font
 
-    @staticmethod
-    def _pin_color(data_type: str) -> QColor:
-        colors = {
-            "any": "#a6b5c8",
-            "bool": "#edb85b",
-            "int": "#50bce8",
-            "float": "#b79af3",
-            "str": "#5bc9a7",
-            "exec": "#e5edf7",
-        }
-        return QColor(colors.get(data_type, "#b7c7d8"))
+    @classmethod
+    def _elide(cls, text: str, width: int, size: int, bold: bool) -> str:
+        return QFontMetrics(cls._font(size, bold)).elidedText(
+            text, Qt.TextElideMode.ElideRight, width
+        )
+
+    def _add_text(
+        self,
+        text: str,
+        position: QPointF,
+        width: float,
+        size: int,
+        color: str,
+        *,
+        bold: bool = False,
+    ) -> QGraphicsTextItem:
+        item = QGraphicsTextItem(text, self)
+        item.setDefaultTextColor(QColor(color))
+        item.setFont(self._font(size, bold))
+        item.setTextWidth(width)
+        item.setPos(position)
+        return item
 
     def _add_pin(
         self,
         pin,
         position: QPointF,
         data_type: str,
-        color: QColor,
+        *,
         label_side: str,
     ) -> None:
-        marker = QGraphicsEllipseItem(-5.5, -5.5, 11, 11, self)
+        color = QColor(self.PIN_COLORS.get(data_type, "#c0cddd"))
+        marker = QGraphicsEllipseItem(-6.0, -6.0, 12.0, 12.0, self)
         marker.setPos(position)
         marker.setBrush(QBrush(color))
-        marker.setPen(QPen(QColor("#111923"), 1.2))
+        marker.setPen(QPen(QColor("#0c131d"), 1.4))
         marker.setData(0, (self.node_id, pin.id))
+        marker.setZValue(3)
         self.pins[pin.id] = position
 
-        label = QGraphicsTextItem(pin.name, self)
-        label.setDefaultTextColor(QColor("#d5deea"))
-        label.setFont(self._font(8, data_type == "exec"))
-        if label_side == "right":
-            label.setPos(position.x() + 10, position.y() - 10)
-            label.setTextWidth(NODE_WIDTH / 2 - 18)
-        elif label_side == "left":
-            label.setTextWidth(NODE_WIDTH / 2 - 18)
-            label.setPos(position.x() - NODE_WIDTH / 2 + 8, position.y() - 10)
+        if label_side == "exec-input":
+            label = "Exec In"
+            label_position = QPointF(26, position.y() - 8)
+            label_width = 76
+            label_color = "#e6edf6"
+            label_bold = True
+        elif label_side == "exec-output":
+            label = "Exec Out"
+            label_position = QPointF(NODE_WIDTH - 104, position.y() - 8)
+            label_width = 78
+            label_color = "#e6edf6"
+            label_bold = True
+        elif label_side == "data-input":
+            label = f"{pin.name}  ·  {pin.data_type}"
+            label_position = QPointF(14, position.y() - 9)
+            label_width = LABEL_WIDTH
+            label_color = "#dce6f1"
+            label_bold = False
         else:
-            label.setTextWidth(50)
-            label.setPos(position.x() - 25, position.y() - 25)
+            label = f"{pin.name}  ·  {pin.data_type}"
+            label_position = QPointF(NODE_WIDTH - LABEL_WIDTH - 14, position.y() - 9)
+            label_width = LABEL_WIDTH
+            label_color = "#dce6f1"
+            label_bold = False
 
-    def paint(self, painter, option, widget=None):
+        label = self._elide(label, label_width, 8, label_bold)
+        text_item = self._add_text(
+            label, label_position, label_width, 8, label_color, bold=label_bold
+        )
+        text_item.setData(1, "pin-label")
+        self.pin_labels[pin.id] = text_item
+
+    def paint(self, painter, option, widget=None) -> None:
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setPen(QPen(QColor(self.accent_color), 2.0 if self.isSelected() else 1.1))
-        painter.setBrush(QBrush(QColor("#1d2733")))
-        painter.drawRoundedRect(self.rect(), 10, 10)
+        rect = self.rect()
+        border_color = QColor(self.accent_color if self.isSelected() else "#40546a")
+        painter.setPen(QPen(border_color, 2.0 if self.isSelected() else 1.15))
+        painter.setBrush(QBrush(QColor("#17212d")))
+        painter.drawRoundedRect(rect, 10, 10)
+
+        header = QPainterPath()
+        header.moveTo(10, 1)
+        header.lineTo(NODE_WIDTH - 10, 1)
+        header.quadTo(NODE_WIDTH - 1, 1, NODE_WIDTH - 1, 10)
+        header.lineTo(NODE_WIDTH - 1, HEADER_HEIGHT)
+        header.lineTo(1, HEADER_HEIGHT)
+        header.lineTo(1, 10)
+        header.quadTo(1, 1, 10, 1)
+        header.closeSubpath()
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(QColor(self.header_color)))
-        painter.drawRoundedRect(
-            self.rect().adjusted(1, 1, -1, -(self.rect().height() - self.header_height)),
-            9,
-            9,
-        )
-        if self.flow_lane_height:
-            painter.setPen(QPen(QColor("#3b4b5d"), 1))
-            painter.drawLine(
-                12,
-                self.header_height,
-                self.rect().width() - 12,
-                self.header_height,
-            )
-        painter.setPen(QPen(QColor("#eaf2fb"), 1, Qt.PenStyle.DashLine))
+        painter.drawPath(header)
+
+        painter.setBrush(QBrush(QColor(self.accent_color)))
+        painter.drawRoundedRect(1, 9, 4, HEADER_HEIGHT - 18, 2, 2)
+
+        painter.setPen(QPen(QColor("#3a4b5e"), 1.0))
+        painter.drawLine(10, HEADER_HEIGHT, NODE_WIDTH - 10, HEADER_HEIGHT)
+        painter.drawLine(10, self.body_top, NODE_WIDTH - 10, self.body_top)
+
+        rows = max(len(self.data_inputs), len(self.data_outputs))
+        for index in range(1, rows):
+            y = self.body_top + index * DATA_ROW_HEIGHT
+            painter.setPen(QPen(QColor("#293746"), 0.7))
+            painter.drawLine(14, y, NODE_WIDTH - 14, y)
+
         if self.isSelected():
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.drawRoundedRect(self.rect().adjusted(3, 3, -3, -3), 8, 8)
+            painter.setPen(QPen(QColor(self.accent_color), 1.0, Qt.PenStyle.DashLine))
+            painter.drawRoundedRect(rect.adjusted(4, 4, -4, -4), 7, 7)
 
     def pin_position(self, pin_id: str) -> QPointF:
         return self.mapToScene(self.pins[pin_id])
