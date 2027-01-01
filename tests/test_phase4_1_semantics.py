@@ -37,8 +37,8 @@ def test_semantic_validator_accepts_linear_start_print_end_graph():
     result = GraphSemanticValidator(registry).validate(graph)
 
     assert result.is_valid
-    assert result.errors == []
-    assert result.warnings == []
+    assert result.errors == ()
+    assert result.warnings == ()
 
 
 def test_semantic_validator_requires_one_entry_and_reachable_end():
@@ -70,7 +70,7 @@ def test_semantic_validator_reports_nodes_without_definition_identity():
 
 
 def test_semantic_validator_rejects_unconnected_required_data_input():
-    graph, registry, _, print_nodes, _, _ = build_linear_graph()
+    graph, registry, _, print_nodes, _, _ = build_linear_graph("required-input")
     printer = print_nodes[0]
     printer.inputs = [pin for pin in printer.inputs if pin.id != "value"]
 
