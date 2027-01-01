@@ -23,10 +23,8 @@ class PinDirection(StrEnum):
 
 
 def pin_types_compatible(source_type: str, target_type: str) -> bool:
-    """Keep execution-flow pins isolated from wildcard/data pins."""
-    if source_type == "exec" or target_type == "exec":
-        return source_type == target_type == "exec"
-    return source_type == "any" or target_type == "any" or source_type == target_type
+    """Only pins with exactly matching declared types may connect."""
+    return source_type == target_type
 
 
 @dataclass(slots=True)
