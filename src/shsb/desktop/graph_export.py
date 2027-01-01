@@ -52,7 +52,9 @@ def graph_from_python_snapshot(source: str) -> Graph:
         item
         for item in module.body
         if isinstance(item, ast.Assign)
-        and any(isinstance(target, ast.Name) and target.id == "GRAPH_SPEC" for target in item.targets)
+        and any(
+            isinstance(target, ast.Name) and target.id == "GRAPH_SPEC" for target in item.targets
+        )
     ]
     if len(assignments) != 1:
         raise ValueError("Snapshot must contain exactly one GRAPH_SPEC assignment.")
