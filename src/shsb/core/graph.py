@@ -23,8 +23,14 @@ class PinDirection(StrEnum):
 
 
 def pin_types_compatible(source_type: str, target_type: str) -> bool:
-    """Only pins with exactly matching declared types may connect."""
-    return source_type == target_type
+    """Keep execution flow separate; Python data values are dynamically typed.
+
+    Data annotations describe intent and editor hints, not runtime restrictions.
+    Python permits rebinding a variable to a value of another type, so any data
+    output may feed any data input. The reserved exec type is the only
+    connection-family boundary.
+    """
+    return (source_type == "exec") == (target_type == "exec")
 
 
 @dataclass(slots=True)
