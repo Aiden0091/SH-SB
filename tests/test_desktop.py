@@ -26,6 +26,7 @@ def test_desktop_shell_starts_on_welcome_and_opens_blueprint(qapp):
     )
     assert window.main_toolbar.isHidden()
     assert window.statusBar().isHidden()
+    assert window.workspace.tabBar().isHidden()
 
     for dock in (
         window.project_dock,
@@ -49,6 +50,7 @@ def test_desktop_shell_starts_on_welcome_and_opens_blueprint(qapp):
         )
     )
     assert not window.main_toolbar.isHidden()
+    assert not window.workspace.tabBar().isHidden()
     node = view.canvas_scene.add_node(name="Visible node", data_type="str")
     assert node.id in view.canvas_scene.graph.nodes
     rendered = view.canvas_scene.node_items[node.id]
