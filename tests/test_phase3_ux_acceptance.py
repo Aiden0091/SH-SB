@@ -161,8 +161,9 @@ def test_exec_and_data_pins_are_distinct_graph_types():
 
 
 def test_blueprint_node_card_renders_name_type_and_execution_lane():
-    node = Node.create("Named calculation", data_type="int")
-    item = BlueprintNodeItem(node)
+    scene = CanvasScene()
+    node = scene.add_node(name="Named calculation", data_type="int")
+    item = scene.node_items[node.id]
 
     assert item.title_item.toPlainText() == "Named calculation"
     assert item.type_item.toPlainText() == "INT"
