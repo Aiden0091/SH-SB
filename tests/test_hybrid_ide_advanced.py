@@ -537,7 +537,11 @@ def test_saving_referenced_module_refreshes_open_dependent_blueprints(qapp, tmp_
     assert window._save_editor(target_editor)
 
     refreshed = session.graph.nodes[reference.id]
-    assert [pin.name for pin in refreshed.inputs] == ["left", "right", "scale"]
+    assert [pin.name for pin in refreshed.inputs if pin.data_type != "exec"] == [
+        "left",
+        "right",
+        "scale",
+    ]
     assert refreshed.metadata["signature"] == "multiply(left: int, right: int=2, scale: int=3)"
     assert session.sidecar_path.is_file()
     window.close()
