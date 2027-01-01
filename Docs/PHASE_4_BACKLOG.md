@@ -8,6 +8,8 @@ Tasks are ordered by dependency. A task is complete only when its acceptance che
 
 ## Phase 4.1 implementation status
 
+**Cross-platform baseline passed:** commit `c2ea5421f3f7268c0d66ff830b44962cabe39d78` passed GitHub Actions on Windows and Ubuntu: lockfile verification, Ruff format, Ruff lint, **106/106 pytest on each OS**, and the existing Canvas 30-node / 50-connection smoke test. This validates the current vertical slice, not the full Phase 4.1 semantic contract or Phase 4 MVP.
+
 This status reflects the current engineering branch and is intentionally separate from the full Phase 4 Definition of Done.
 
 | ID | Status | Evidence / remaining boundary |
