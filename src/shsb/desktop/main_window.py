@@ -338,8 +338,8 @@ class MainWindow(QMainWindow):
         if self._welcome_dock_visibility is not None:
             for dock, was_visible in self._welcome_dock_visibility.items():
                 dock.setVisible(was_visible)
-            self.main_toolbar.setVisible(self._welcome_toolbar_visible)
-            self.statusBar().setVisible(self._welcome_status_visible)
+            self.main_toolbar.show()
+            self.statusBar().show()
             self._welcome_dock_visibility = None
 
     def _persist_window_state(self):
