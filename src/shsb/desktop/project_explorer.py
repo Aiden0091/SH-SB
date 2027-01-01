@@ -227,9 +227,7 @@ class ProjectExplorer(QTreeWidget):
 
     def _ensure_path_mutable(self, path: Path) -> None:
         if self.can_mutate_path is not None and not self.can_mutate_path(path):
-            raise ValueError(
-                "Close documents that use this path before renaming or deleting it."
-            )
+            raise ValueError("Close documents that use this path before renaming or deleting it.")
 
     def rename_selected(self, new_name: str) -> Path:
         source = self._selected_path()
