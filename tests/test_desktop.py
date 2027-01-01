@@ -65,6 +65,23 @@ def test_paired_code_and_blueprint_views_switch_in_both_directions(qapp, tmp_pat
     window.close()
 
 
+def test_standalone_blueprint_switches_to_python_snapshot_and_back(qapp):
+    window = MainWindow()
+    view = window.new_blueprint()
+    view.canvas_scene.add_node(name="Snapshot Node", data_type="int")
+
+    window.show_code_view()
+    preview = window.workspace.currentWidget()
+    assert preview.objectName() == "graph_python_snapshot"
+    assert preview.isReadOnly()
+    assert "GRAPH_SPEC" in preview.toPlainText()
+    assert "Snapshot Node" in preview.toPlainText()
+
+    window.show_blueprint_view()
+    assert window.workspace.currentWidget() is view
+    window.close()
+
+
 def test_theme_switch(qapp):
     ThemeManager.apply(qapp, "light")
     ThemeManager.apply(qapp, "dark")
