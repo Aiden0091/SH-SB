@@ -68,8 +68,6 @@ class ConnectionGraphicItem(QGraphicsPathItem):
         painter.setBrush(self.color)
         painter.drawPolygon(QPolygonF([end, left, right]))
 
-
-
 class NodePalette(QListWidget):
     """Draggable palette of initial, typed node templates."""
 
