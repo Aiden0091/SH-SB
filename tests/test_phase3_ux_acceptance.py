@@ -124,9 +124,7 @@ def test_exec_and_data_pins_are_distinct_graph_types():
 
     graph.add_connection(Connection.create((source.id, "exec_out"), (target.id, "exec_in")))
     with pytest.raises(GraphValidationError, match="Incompatible pin types"):
-        graph.add_connection(
-            Connection.create((source.id, "exec_out"), (target.id, "in"))
-        )
+        graph.add_connection(Connection.create((source.id, "exec_out"), (target.id, "in")))
     with pytest.raises(GraphValidationError, match="Incompatible pin types"):
         graph.add_connection(Connection.create((source.id, "out"), (target.id, "exec_in")))
 
@@ -136,17 +134,11 @@ def test_exec_and_data_pins_are_distinct_graph_types():
     graph.add_node(int_source)
     graph.add_node(int_target)
     graph.add_node(float_target)
-    graph.add_connection(
-        Connection.create((int_source.id, "out"), (int_target.id, "in"))
-    )
+    graph.add_connection(Connection.create((int_source.id, "out"), (int_target.id, "in")))
     with pytest.raises(GraphValidationError, match="Incompatible pin types"):
-        graph.add_connection(
-            Connection.create((int_source.id, "out"), (float_target.id, "in"))
-        )
+        graph.add_connection(Connection.create((int_source.id, "out"), (float_target.id, "in")))
     with pytest.raises(GraphValidationError, match="Incompatible pin types"):
-        graph.add_connection(
-            Connection.create((int_source.id, "out"), (target.id, "in"))
-        )
+        graph.add_connection(Connection.create((int_source.id, "out"), (target.id, "in")))
     assert graph.validate() == []
 
 
