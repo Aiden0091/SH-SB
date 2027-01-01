@@ -12,7 +12,6 @@ from shsb.core.graph import (
     Pin,
     PinDirection,
 )
-from shsb.desktop.blueprint_node import BlueprintNodeItem
 from shsb.desktop.canvas import CanvasScene
 from shsb.desktop.graph_export import graph_from_python_snapshot, graph_to_python_snapshot
 from shsb.desktop.main_window import MainWindow
