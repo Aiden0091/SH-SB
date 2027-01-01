@@ -93,7 +93,9 @@ class NodeDefinition:
         if any(pin.direction is not PinDirection.OUTPUT for pin in self.output_pins):
             raise NodeDefinitionError("output_pins must contain only output-direction pins")
         if not self.required_config_keys.issubset(self.allowed_config_keys):
-            raise NodeDefinitionError("Required config keys must be included in allowed_config_keys")
+            raise NodeDefinitionError(
+                "Required config keys must be included in allowed_config_keys"
+            )
 
     def instantiate(
         self,
@@ -169,5 +171,7 @@ class NodeDefinition:
                 if pin.direction is not expected_pin.direction:
                     errors.append(f"Node pin {pin_id} direction does not match definition")
                 if pin.data_type != expected_pin.graph_data_type():
-                    errors.append(f"Node pin {pin_id} family/type metadata does not match definition")
+                    errors.append(
+                        f"Node pin {pin_id} family/type metadata does not match definition"
+                    )
         return errors
