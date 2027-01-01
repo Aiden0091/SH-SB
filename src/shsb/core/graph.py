@@ -38,6 +38,7 @@ class Node:
     inputs: list[Pin] = field(default_factory=list)
     outputs: list[Pin] = field(default_factory=list)
     group_id: str | None = None
+    metadata: dict[str, object] = field(default_factory=dict)
 
     @classmethod
     def create(
@@ -280,6 +281,7 @@ class Graph:
                     "x": node.x,
                     "y": node.y,
                     "group_id": node.group_id,
+                    "metadata": node.metadata,
                     "inputs": [serialize_pin(pin) for pin in node.inputs],
                     "outputs": [serialize_pin(pin) for pin in node.outputs],
                 }
@@ -339,6 +341,7 @@ class Graph:
                     y=float(raw.get("y", 0)),
                     inputs=deserialize_pins("inputs", PinDirection.INPUT),
                     outputs=deserialize_pins("outputs", PinDirection.OUTPUT),
+                    metadata=dict(raw_metadata),
                 )
             )
 
