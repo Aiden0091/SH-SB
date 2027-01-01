@@ -61,3 +61,8 @@ uv run --no-sync python experiments/ui_stack_eval/qtmonaco_probe.py
 6. Third-party notices and all transitive licenses must be reviewed before packaging.
 
 No candidate package is added to product runtime dependencies by this spike.
+
+
+## CI quality gate
+
+The isolated evaluation workflow runs Ruff formatting and lint checks before starting either candidate probe. The experiment branch keeps all third-party packages out of SH-SB's runtime dependency and lock files.
