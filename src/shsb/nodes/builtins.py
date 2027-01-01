@@ -14,7 +14,7 @@ from shsb.nodes.registry import NodeRegistry
 
 
 def _execution_input(pin_id: str, name: str) -> PinDefinition:
-    return PinDefinition(pin_id, name, PinDirection.INPUT, PinFamily.EXECUTION)
+    return PinDefinition(pin_id, name, PinDirection.INPUT, PinFamily.EXECUTION, required=True)
 
 
 def _execution_output(pin_id: str, name: str) -> PinDefinition:
