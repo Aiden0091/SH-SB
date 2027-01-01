@@ -12,9 +12,11 @@
 
 ## Candidate findings
 
-### NodeGraphQt 0.6.44
+### NodeGraphQt: published wheel vs. upstream source snapshot
 
 - Upstream project license: MIT.
+- The published PyPI `0.6.44` artifact fails to import on Python 3.12 because `NodeGraphQt.base.menu` imports the removed `distutils.version.LooseVersion`. This was reproduced on both Windows and Ubuntu.
+- The upstream repository's current main commit `db8a1d1885a7e784af8b9bf2590c03454eb4d0f2` (2026-03-11) uses `packaging.version.Version` instead. The evaluation workflow pins that exact source commit; it does not modify or vendor source code.
 - Packaging depends on \`Qt.py>=1.4.1\`; its setup metadata still describes PySide2.
 - The upstream Qt binding issue documents a working PySide6 basic-example run, but PySide6 is not a formal package extra or strong compatibility guarantee.
 - It provides graph search, custom nodes/ports, embedded value widgets, context menus, palette/property widgets, undo, grouping and JSON session save/load.
@@ -36,7 +38,7 @@ NodeGraphQt:
 
 \`\`\`powershell
 uv sync --group dev --locked
-uv pip install "NodeGraphQt==0.6.44"
+uv pip install "NodeGraphQt @ git+https://github.com/jchanvfx/NodeGraphQt.git@db8a1d1885a7e784af8b9bf2590c03454eb4d0f2"
 $env:QT_PREFERRED_BINDING = "PySide6"
 uv run --no-sync python experiments/ui_stack_eval/prototype_app.py
 \`\`\`
