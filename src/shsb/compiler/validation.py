@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections import defaultdict, deque
 from dataclasses import dataclass
 
-from shsb.core.graph import Graph, Node
+from shsb.core.graph import Graph
 from shsb.ir.diagnostics import Diagnostic, DiagnosticCode, Severity
 from shsb.nodes.definitions import NodeDefinition, NodeDefinitionError, NodeSemantics
 from shsb.nodes.registry import NodeRegistry
