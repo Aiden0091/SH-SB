@@ -4,7 +4,7 @@ import json
 from uuid import uuid4
 
 from PySide6.QtCore import QMimeData, QPoint, QPointF, QStringListModel, Qt, Signal
-from PySide6.QtGui import QBrush, QColor, QDrag, QPainter, QPainterPath, QPen, QPolygonF, QShortcut
+from PySide6.QtGui import QColor, QDrag, QPainter, QPainterPath, QPen, QPolygonF, QShortcut
 from PySide6.QtWidgets import (
     QCompleter,
     QGraphicsItem,
@@ -17,6 +17,8 @@ from PySide6.QtWidgets import (
     QMenu,
     QWidget,
 )
+
+from shsb.desktop.blueprint_node import BlueprintNodeItem as NodeItem
 
 from shsb.core.graph import (
     CommandStack,
@@ -66,8 +68,6 @@ class ConnectionGraphicItem(QGraphicsPathItem):
         painter.setBrush(self.color)
         painter.drawPolygon(QPolygonF([end, left, right]))
 
-
-from shsb.desktop.blueprint_node import BlueprintNodeItem as NodeItem
 
 
 class NodePalette(QListWidget):
