@@ -62,6 +62,38 @@ class PinDefinition:
             return "exec"
         return self.type_descriptor.to_graph_annotation()
 
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "pin_id": self.pin_id,
+            "name": self.name,
+            "direction": self.direction.value,
+            "family": self.family.value,
+            "type_descriptor": self.type_descriptor.to_dict(),
+            "required": self.required,
+            "default_value": self.default_value,
+        }
+
+    @classmethod
+    def from_dict(cls, payload: dict[str, object]) -> PinDefinition:
+        allowed = {
+            "pin_id", "name", "direction", "family", "type_descriptor",
+            "required", "default_value",
+        }
+        if not isinstance(payload, dict) or set(payload) - allowed:
+            raise NodeDefinitionError("Invalid Pin Definition fields")
+        try:
+            return cls(
+                pin_id=str(payload["pin_id"]),
+                name=str(payload["name"]),
+                direction=PinDirection(str(payload["direction"])),
+                family=PinFamily(str(payload["family"])),
+                type_descriptor=TypeDescriptor.from_dict(payload.get("type_descriptor", {"kind": "any"})),
+                required=bool(payload.get("required", False)),
+                default_value=payload.get("default_value"),
+            )
+        except (KeyError, TypeError, ValueError) as error:
+            raise NodeDefinitionError(f"Invalid Pin Definition: {error}") from error
+
 
 @dataclass(frozen=True, slots=True)
 class NodeDefinition:
@@ -175,3 +207,57 @@ class NodeDefinition:
                         f"Node pin {pin_id} family/type metadata does not match definition"
                     )
         return errors
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "definition_schema_version": 1,
+            "type_id": self.type_id,
+            "version": self.version,
+            "display_name": self.display_name,
+            "category": self.category,
+            "description": self.description,
+            "semantics": self.semantics.value,
+            "input_pins": [pin.to_dict() for pin in self.input_pins],
+            "output_pins": [pin.to_dict() for pin in self.output_pins],
+            "lowering_key": self.lowering_key,
+            "required_config_keys": sorted(self.required_config_keys),
+            "allowed_config_keys": sorted(self.allowed_config_keys),
+        }
+
+    @classmethod
+    def from_dict(cls, payload: dict[str, object]) -> NodeDefinition:
+        allowed = {
+            "definition_schema_version", "type_id", "version", "display_name",
+            "category", "description", "semantics", "input_pins", "output_pins",
+            "lowering_key", "required_config_keys", "allowed_config_keys",
+        }
+        if not isinstance(payload, dict) or set(payload) - allowed:
+            raise NodeDefinitionError("Invalid Node Definition fields")
+        if payload.get("definition_schema_version") != 1:
+            raise NodeDefinitionError(
+                f"Unsupported Node Definition schema: {payload.get('definition_schema_version')!r}"
+            )
+        try:
+            return cls(
+                type_id=str(payload["type_id"]),
+                version=int(payload["version"]),
+                display_name=str(payload["display_name"]),
+                category=str(payload["category"]),
+                description=str(payload.get("description", "")),
+                semantics=NodeSemantics(str(payload["semantics"])),
+                input_pins=tuple(PinDefinition.from_dict(x) for x in payload.get("input_pins", [])),
+                output_pins=tuple(PinDefinition.from_dict(x) for x in payload.get("output_pins", [])),
+                lowering_key=(
+                    str(payload["lowering_key"])
+                    if payload.get("lowering_key") is not None
+                    else None
+                ),
+                required_config_keys=frozenset(
+                    str(x) for x in payload.get("required_config_keys", [])
+                ),
+                allowed_config_keys=frozenset(
+                    str(x) for x in payload.get("allowed_config_keys", [])
+                ),
+            )
+        except (KeyError, TypeError, ValueError) as error:
+            raise NodeDefinitionError(f"Invalid Node Definition: {error}") from error
