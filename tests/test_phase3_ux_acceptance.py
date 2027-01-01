@@ -156,8 +156,8 @@ def test_python_snapshot_round_trip_is_structural_and_safe(tmp_path):
     sentinel = tmp_path / "must_not_be_created.txt"
     source = graph_to_python_snapshot(scene.graph)
     source += (
-        "\\nfrom pathlib import Path\\n"
-        f"Path({str(sentinel)!r}).write_text('executed', encoding='utf-8')\\n"
+        "\nfrom pathlib import Path\n"
+        f"Path({str(sentinel)!r}).write_text('executed', encoding='utf-8')\n"
     )
     restored = graph_from_python_snapshot(source)
     assert restored.to_dict() == scene.graph.to_dict()
