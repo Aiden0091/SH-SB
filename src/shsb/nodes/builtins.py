@@ -22,9 +22,7 @@ def _execution_output(pin_id: str, name: str) -> PinDefinition:
 
 
 def _data_input(pin_id: str, name: str, *, required: bool = True) -> PinDefinition:
-    return PinDefinition(
-        pin_id, name, PinDirection.INPUT, PinFamily.DATA, ANY, required=required
-    )
+    return PinDefinition(pin_id, name, PinDirection.INPUT, PinFamily.DATA, ANY, required=required)
 
 
 def _data_output(
