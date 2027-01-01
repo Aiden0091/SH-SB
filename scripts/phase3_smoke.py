@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import time
 
-from PySide6.QtCore import QPointF
 from PySide6.QtWidgets import QApplication
 
 from shsb.core.graph import Connection, Graph, GraphStore, Node
