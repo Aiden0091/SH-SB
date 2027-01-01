@@ -131,20 +131,42 @@ def test_legacy_json_graph_gets_execution_pins_when_opened(qapp, tmp_path):
     assert scene.graph.validate() == []
 
 
-def test_python_snapshot_round_trip_is_structural_and_safe():
+def test_python_snapshot_round_trip_is_structural_and_safe(tmp_path):
     scene = CanvasScene()
     first = scene.add_node(name="Integer", data_type="int")
     second = scene.add_node(name="Result", data_type="int")
     scene.connect_pins((first.id, "out"), (second.id, "in"))
 
+    sentinel = tmp_path / "must_not_be_created.txt"
     source = graph_to_python_snapshot(scene.graph)
+    source += (
+        "\\nfrom pathlib import Path\\n"
+        f"Path({str(sentinel)!r}).write_text('executed', encoding='utf-8')\\n"
+    )
     restored = graph_from_python_snapshot(source)
     assert restored.to_dict() == scene.graph.to_dict()
+    assert not sentinel.exists()
 
 
 def test_python_snapshot_import_rejects_untrusted_non_snapshot_file():
     with pytest.raises(ValueError, match="not an SH-SB"):
         graph_from_python_snapshot("import os\nos.system('echo unsafe')\n")
+
+
+def test_main_window_opens_json_backup_as_blueprint(qapp, tmp_path):
+    graph = Graph()
+    node = Node.create("From JSON", data_type="int")
+    graph.add_node(node)
+    backup = tmp_path / "backup.json"
+    GraphStore.save(graph, backup)
+
+    window = MainWindow()
+    window.open_source_file(backup)
+    view = window.workspace.current_canvas()
+    assert view is not None
+    assert "From JSON" in [item.name for item in view.canvas_scene.graph.nodes.values()]
+    assert view.canvas_scene.graph.nodes[node.id].inputs[0].id == "exec_in"
+    window.close()
 
 
 def test_main_window_opens_python_snapshot_as_blueprint_without_execution(qapp, tmp_path):
