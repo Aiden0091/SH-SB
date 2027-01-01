@@ -245,7 +245,9 @@ class MainWindow(QMainWindow):
         normalized = name.strip()
         slug = "".join(char.lower() if char.isalnum() else "-" for char in normalized).strip("-")
         if not slug:
-            QMessageBox.warning(self, "Invalid project name", "Choose a name containing letters or numbers.")
+            QMessageBox.warning(
+                self, "Invalid project name", "Choose a name containing letters or numbers."
+            )
             return
         root = (Path(parent) / normalized).resolve()
         try:
@@ -307,7 +309,9 @@ class MainWindow(QMainWindow):
 
     def open_graph_dialog(self):
         path, _ = QFileDialog.getOpenFileName(
-            self, "Open Blueprint Graph", str(self.project_root or Path.home()),
+            self,
+            "Open Blueprint Graph",
+            str(self.project_root or Path.home()),
             "SH-SB Blueprint or Python Snapshot (*.json *.py)",
         )
         if path:
@@ -651,7 +655,9 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage("Select a Blueprint tab first.", 2500)
             return
         path, _ = QFileDialog.getSaveFileName(
-            self, "Save Blueprint Backup", str(self.project_root or Path.home()),
+            self,
+            "Save Blueprint Backup",
+            str(self.project_root or Path.home()),
             "SH-SB Blueprint (*.json)",
         )
         if not path:
@@ -677,7 +683,9 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "Python snapshot export blocked", str(error))
             return
         path, _ = QFileDialog.getSaveFileName(
-            self, "Export Python Graph Snapshot", str(self.project_root or Path.home()),
+            self,
+            "Export Python Graph Snapshot",
+            str(self.project_root or Path.home()),
             "Python file (*.py)",
         )
         if not path:
