@@ -647,8 +647,11 @@ class CanvasView(QGraphicsView):
                 for selected in self.canvas_scene.selectedItems()
                 if isinstance(selected, NodeItem)
             }
-            if isinstance(item, NodeItem):
-                self._before.setdefault(item.node_id, item.pos())
+            node_item = item
+            while node_item is not None and not isinstance(node_item, NodeItem):
+                node_item = node_item.parentItem()
+            if isinstance(node_item, NodeItem):
+                self._before.setdefault(node_item.node_id, node_item.pos())
 
         super().mousePressEvent(event)
 
