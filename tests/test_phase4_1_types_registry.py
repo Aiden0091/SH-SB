@@ -1,8 +1,9 @@
 import pytest
 
 from shsb.core.graph import PinDirection
-from shsb.ir.types import ANY, INT, STR, TypeDescriptor
+from shsb.ir.types import INT, STR, TypeDescriptor
 from shsb.nodes.builtins import create_builtin_registry
+from shsb.nodes.registry import NodeRegistry
 from shsb.nodes.definitions import NodeDefinitionError
 
 
