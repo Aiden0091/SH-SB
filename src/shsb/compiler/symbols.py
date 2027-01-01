@@ -121,9 +121,5 @@ class SymbolTable:
         raise SymbolError(f"Unresolved symbol: {name}")
 
     def all_symbols(self) -> tuple[Symbol, ...]:
-        symbols = [
-            symbol
-            for scope in self._scopes.values()
-            for symbol in scope.symbols.values()
-        ]
+        symbols = [symbol for scope in self._scopes.values() for symbol in scope.symbols.values()]
         return tuple(sorted(symbols, key=lambda item: (item.scope_id, item.name)))
