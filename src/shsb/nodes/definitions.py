@@ -76,8 +76,13 @@ class PinDefinition:
     @classmethod
     def from_dict(cls, payload: dict[str, object]) -> PinDefinition:
         allowed = {
-            "pin_id", "name", "direction", "family", "type_descriptor",
-            "required", "default_value",
+            "pin_id",
+            "name",
+            "direction",
+            "family",
+            "type_descriptor",
+            "required",
+            "default_value",
         }
         if not isinstance(payload, dict) or set(payload) - allowed:
             raise NodeDefinitionError("Invalid Pin Definition fields")
@@ -87,7 +92,9 @@ class PinDefinition:
                 name=str(payload["name"]),
                 direction=PinDirection(str(payload["direction"])),
                 family=PinFamily(str(payload["family"])),
-                type_descriptor=TypeDescriptor.from_dict(payload.get("type_descriptor", {"kind": "any"})),
+                type_descriptor=TypeDescriptor.from_dict(
+                    payload.get("type_descriptor", {"kind": "any"})
+                ),
                 required=bool(payload.get("required", False)),
                 default_value=payload.get("default_value"),
             )
@@ -227,9 +234,18 @@ class NodeDefinition:
     @classmethod
     def from_dict(cls, payload: dict[str, object]) -> NodeDefinition:
         allowed = {
-            "definition_schema_version", "type_id", "version", "display_name",
-            "category", "description", "semantics", "input_pins", "output_pins",
-            "lowering_key", "required_config_keys", "allowed_config_keys",
+            "definition_schema_version",
+            "type_id",
+            "version",
+            "display_name",
+            "category",
+            "description",
+            "semantics",
+            "input_pins",
+            "output_pins",
+            "lowering_key",
+            "required_config_keys",
+            "allowed_config_keys",
         }
         if not isinstance(payload, dict) or set(payload) - allowed:
             raise NodeDefinitionError("Invalid Node Definition fields")
@@ -246,7 +262,9 @@ class NodeDefinition:
                 description=str(payload.get("description", "")),
                 semantics=NodeSemantics(str(payload["semantics"])),
                 input_pins=tuple(PinDefinition.from_dict(x) for x in payload.get("input_pins", [])),
-                output_pins=tuple(PinDefinition.from_dict(x) for x in payload.get("output_pins", [])),
+                output_pins=tuple(
+                    PinDefinition.from_dict(x) for x in payload.get("output_pins", [])
+                ),
                 lowering_key=(
                     str(payload["lowering_key"])
                     if payload.get("lowering_key") is not None
