@@ -87,7 +87,17 @@ class NodePalette(QListWidget):
         for template in self.TEMPLATES:
             item = QListWidgetItem(template["label"])
             item.setData(Qt.ItemDataRole.UserRole, template)
-            item.setToolTip("Drag this node onto the canvas.")
+            data_type = template["data_type"]
+            type_hint = (
+                "Any is an exact data type, not a wildcard."
+                if data_type == "any"
+                else f"Data type: {data_type}. Connect only to the same data type."
+            )
+            item.setToolTip(
+                "Drag this node onto the canvas. "
+                + type_hint
+                + " Execution pins connect only to execution pins."
+            )
             self.addItem(item)
 
     @staticmethod
