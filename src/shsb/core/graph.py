@@ -22,6 +22,13 @@ class PinDirection(StrEnum):
     OUTPUT = "output"
 
 
+def pin_types_compatible(source_type: str, target_type: str) -> bool:
+    """Keep execution-flow pins isolated from wildcard/data pins."""
+    if source_type == "exec" or target_type == "exec":
+        return source_type == target_type == "exec"
+    return source_type == "any" or target_type == "any" or source_type == target_type
+
+
 @dataclass(slots=True)
 class Pin:
     id: str
@@ -185,11 +192,7 @@ class Graph:
             raise GraphValidationError("Connection target must be an input pin")
         if source.id == target.id:
             raise GraphValidationError("Self-connections are not supported")
-        if (
-            source_pin.data_type != "any"
-            and target_pin.data_type != "any"
-            and source_pin.data_type != target_pin.data_type
-        ):
+        if not pin_types_compatible(source_pin.data_type, target_pin.data_type):
             raise GraphValidationError(
                 f"Incompatible pin types: {source_pin.data_type} -> {target_pin.data_type}"
             )
@@ -264,11 +267,7 @@ class Graph:
                 errors.append(f"Invalid source direction in connection {edge.id}")
             if target_pin.direction is not PinDirection.INPUT:
                 errors.append(f"Invalid target direction in connection {edge.id}")
-            if (
-                source_pin.data_type != "any"
-                and target_pin.data_type != "any"
-                and source_pin.data_type != target_pin.data_type
-            ):
+            if not pin_types_compatible(source_pin.data_type, target_pin.data_type):
                 errors.append(f"Incompatible types in connection {edge.id}")
 
         for group in self.groups.values():
