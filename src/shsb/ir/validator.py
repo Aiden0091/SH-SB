@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import keyword
-from collections.abc import Iterable
 
 from shsb.ir.diagnostics import Diagnostic, DiagnosticCode, Severity
 from shsb.ir.model import IR_VERSION, IRFunction, IRLiteral, IRModule, IRPrint
