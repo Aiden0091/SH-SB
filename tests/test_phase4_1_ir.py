@@ -3,18 +3,40 @@ import json
 import pytest
 
 from shsb.compiler.lowering import GraphToIRLowerer
-from shsb.compiler.validation import GraphSemanticValidator
+from shsb.core.graph import Connection, Graph
 from shsb.ir.diagnostics import DiagnosticCode
 from shsb.ir.model import IRBlock, IRLiteral, IRModule, IRPrint, SourceOrigin
 from shsb.ir.serializer import IRSerializationError, IRSerializer
 from shsb.ir.types import ANY
 from shsb.ir.validator import IRValidator
 from shsb.nodes.builtins import create_builtin_registry
-from tests.test_phase4_1_semantics import build_linear_graph
+
+
+def build_linear_graph(*values):
+    registry = create_builtin_registry()
+    definitions = {item.type_id: item for item in registry.definitions()}
+    graph = Graph()
+    start = definitions["shsb.flow.start"].instantiate()
+    end = definitions["shsb.flow.end"].instantiate()
+    graph.add_node(start)
+    graph.add_node(end)
+    previous_exec = (start.id, "exec_out")
+
+    for value in values:
+        literal = definitions["shsb.value.literal"].instantiate(config={"value": value})
+        printer = definitions["shsb.io.print"].instantiate()
+        graph.add_node(literal)
+        graph.add_node(printer)
+        graph.add_connection(Connection.create((literal.id, "value"), (printer.id, "value")))
+        graph.add_connection(Connection.create(previous_exec, (printer.id, "exec_in")))
+        previous_exec = (printer.id, "exec_out")
+
+    graph.add_connection(Connection.create(previous_exec, (end.id, "exec_in")))
+    return graph, registry
 
 
 def test_graph_to_ir_lowers_ordered_print_sequence_deterministically():
-    graph, registry, *_ = build_linear_graph("first", 2, {"ok": True})
+    graph, registry = build_linear_graph("first", 2, {"ok": True})
     lowerer = GraphToIRLowerer(registry)
 
     first = lowerer.lower(graph)
@@ -28,11 +50,11 @@ def test_graph_to_ir_lowers_ordered_print_sequence_deterministically():
         2,
         {"ok": True},
     ]
-    assert [statement.origin.node_id for statement in first.module.body.statements]
+    assert all(statement.origin.node_id for statement in first.module.body.statements)
 
 
 def test_ir_json_round_trip_and_serialization_are_deterministic():
-    graph, registry, *_ = build_linear_graph("stable")
+    graph, registry = build_linear_graph("stable")
     module = GraphToIRLowerer(registry).lower(graph).module
     serializer = IRSerializer()
 
@@ -45,7 +67,7 @@ def test_ir_json_round_trip_and_serialization_are_deterministic():
 
 
 def test_ir_serializer_rejects_unsupported_version():
-    graph, registry, *_ = build_linear_graph("x")
+    graph, registry = build_linear_graph("x")
     payload = GraphToIRLowerer(registry).lower(graph).module.to_dict()
     payload["ir_version"] = 999
 
@@ -54,7 +76,7 @@ def test_ir_serializer_rejects_unsupported_version():
 
 
 def test_ir_validator_rejects_wrong_graph_origin():
-    graph, registry, *_ = build_linear_graph("x")
+    graph, registry = build_linear_graph("x")
     module = GraphToIRLowerer(registry).lower(graph).module
     statement = module.body.statements[0]
     wrong_literal = IRLiteral(
@@ -77,7 +99,7 @@ def test_ir_validator_rejects_wrong_graph_origin():
 
 
 def test_ir_serializer_rejects_non_json_literal_values():
-    graph, registry, *_ = build_linear_graph("x")
+    graph, registry = build_linear_graph("x")
     module = GraphToIRLowerer(registry).lower(graph).module
     statement = module.body.statements[0]
     invalid_literal = IRLiteral(
@@ -90,7 +112,10 @@ def test_ir_serializer_rejects_non_json_literal_values():
         module.module_id,
         module.graph_fingerprint,
         module.ir_version,
-        IRBlock(module.body.block_id, (IRPrint(statement.ir_id, statement.origin, invalid_literal),)),
+        IRBlock(
+            module.body.block_id,
+            (IRPrint(statement.ir_id, statement.origin, invalid_literal),),
+        ),
     )
 
     with pytest.raises(IRSerializationError, match="Cannot serialize invalid IR"):
@@ -99,19 +124,18 @@ def test_ir_serializer_rejects_non_json_literal_values():
 
 def test_lowerer_returns_node_linked_diagnostics_for_unsupported_graph_nodes():
     registry = create_builtin_registry()
-    graph = __import__("shsb.core.graph", fromlist=["Graph"]).Graph()
+    graph = Graph()
     start = registry.resolve("shsb.flow.start").instantiate()
     end = registry.resolve("shsb.flow.end").instantiate()
-    unknown = registry.resolve("shsb.io.print").instantiate()
+    printer = registry.resolve("shsb.io.print").instantiate()
     graph.add_node(start)
     graph.add_node(end)
-    graph.add_node(unknown)
-    from shsb.core.graph import Connection
-    graph.add_connection(Connection.create((start.id, "exec_out"), (unknown.id, "exec_in")))
-    graph.add_connection(Connection.create((unknown.id, "exec_out"), (end.id, "exec_in")))
+    graph.add_node(printer)
+    graph.add_connection(Connection.create((start.id, "exec_out"), (printer.id, "exec_in")))
+    graph.add_connection(Connection.create((printer.id, "exec_out"), (end.id, "exec_in")))
 
     result = GraphToIRLowerer(registry).lower(graph)
 
     assert result.module is None
     assert any(item.code == DiagnosticCode.REQUIRED_INPUT_UNCONNECTED for item in result.diagnostics)
-    assert any(item.node_id == unknown.id for item in result.diagnostics)
+    assert any(item.node_id == printer.id for item in result.diagnostics)
