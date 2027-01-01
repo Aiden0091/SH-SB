@@ -73,5 +73,31 @@ class NodeRegistry:
             for key in sorted(self._definitions, key=lambda item: (item[0], item[1]))
         )
 
+    def to_dict(self) -> dict[str, object]:
+        """Export only declarative contracts; no Python handlers are serialized."""
+        return {
+            "registry_schema_version": 1,
+            "definitions": [item.to_dict() for item in self.definitions()],
+        }
+
+    @classmethod
+    def from_dict(cls, payload: dict[str, object]) -> NodeRegistry:
+        if not isinstance(payload, dict) or set(payload) != {
+            "registry_schema_version",
+            "definitions",
+        }:
+            raise NodeDefinitionError("Invalid Node Registry document")
+        if payload.get("registry_schema_version") != 1:
+            raise NodeDefinitionError(
+                f"Unsupported Node Registry schema: {payload.get('registry_schema_version')!r}"
+            )
+        definitions = payload.get("definitions")
+        if not isinstance(definitions, list):
+            raise NodeDefinitionError("Node Registry definitions must be a list")
+        try:
+            return cls(NodeDefinition.from_dict(item) for item in definitions)
+        except (TypeError, ValueError) as error:
+            raise NodeDefinitionError(f"Invalid Node Registry document: {error}") from error
+
     def __len__(self) -> int:
         return len(self._definitions)
