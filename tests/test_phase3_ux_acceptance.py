@@ -70,6 +70,22 @@ def test_project_explorer_can_create_rename_and_delete_project_items(qapp, tmp_p
     assert tmp_path.is_dir()
 
 
+def test_project_explorer_blocks_mutation_when_document_is_open(qapp, tmp_path):
+    explorer = ProjectExplorer()
+    explorer.set_project(tmp_path)
+    source = explorer.create_file("main.py")
+    explorer.can_mutate_path = lambda path: path != source
+
+    source_item = _find_item(explorer.topLevelItem(0), "main.py")
+    assert source_item is not None
+    explorer.setCurrentItem(source_item)
+    with pytest.raises(ValueError, match="Close documents"):
+        explorer.rename_selected("renamed.py")
+    with pytest.raises(ValueError, match="Close documents"):
+        explorer.delete_selected()
+    assert source.is_file()
+
+
 def test_project_explorer_rejects_path_traversal(qapp, tmp_path):
     explorer = ProjectExplorer()
     explorer.set_project(tmp_path)
