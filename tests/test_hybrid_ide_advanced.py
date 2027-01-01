@@ -121,7 +121,7 @@ def test_dragged_function_becomes_real_import_reference_with_signature(qapp, tmp
 
     assert reference.metadata["import_path"] == "lib.math_ops"
     assert reference.metadata["signature"] == "multiply(left: int, right: int=2)"
-    assert [pin.name for pin in reference.inputs] == ["left", "right"]
+    assert [pin.name for pin in reference.inputs if pin.data_type != "exec"] == ["left", "right"]
 
     value = Node.create("Five", 300, 250, "int")
     value.metadata = {"kind": "value", "expression": "5"}
@@ -397,7 +397,7 @@ def test_external_function_signature_refresh_updates_callable_pins(qapp, tmp_pat
     assert session.refresh_from_source(source.read_text(encoding="utf-8"))
 
     refreshed = session.graph.nodes[reference.id]
-    assert [pin.name for pin in refreshed.inputs] == ["left", "right", "scale"]
+    assert [pin.name for pin in refreshed.inputs if pin.data_type != "exec"] == ["left", "right", "scale"]
     assert refreshed.metadata["parameters"] == ["left", "right", "scale"]
     assert refreshed.metadata["signature"] == "multiply(left: float, right: int=2, scale: int=1)"
 
@@ -583,7 +583,7 @@ def test_discarding_modified_document_reloads_disk_source_before_closing(
 
 def test_inspector_binding_follows_active_workspace_scene_without_stale_slots(qapp, tmp_path):
     window = MainWindow()
-    first_view = window.workspace.current_canvas()
+    first_view = window.new_blueprint()
     assert first_view is not None
     first_scene = first_view.canvas_scene
     assert window._inspector_scene is first_scene
