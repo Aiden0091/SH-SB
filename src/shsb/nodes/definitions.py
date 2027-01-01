@@ -47,9 +47,8 @@ class PinDefinition:
     def __post_init__(self) -> None:
         if not self.pin_id.strip() or not self.name.strip():
             raise NodeDefinitionError("Pin id and name must be non-empty")
-        if self.family is PinFamily.EXECUTION and self.required is False:
-            if self.default_value is not None:
-                raise NodeDefinitionError("Execution pins cannot have data defaults")
+        if self.family is PinFamily.EXECUTION and self.default_value is not None:
+            raise NodeDefinitionError("Execution pins cannot have data defaults")
         if self.family is PinFamily.EXECUTION and self.type_descriptor.kind.value != "any":
             raise NodeDefinitionError("Execution pins cannot declare a data type")
         if self.family is PinFamily.DATA and self.default_value is not None:
