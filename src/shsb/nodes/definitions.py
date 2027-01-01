@@ -7,8 +7,8 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
 
-from shsb.core.graph import Node, Pin, PinDirection
-from shsb.ir.types import ANY, TypeDescriptor
+from ..core.graph import Node, Pin, PinDirection
+from ..ir.types import ANY, TypeDescriptor
 
 
 NODE_METADATA_KEY = "shsb"
