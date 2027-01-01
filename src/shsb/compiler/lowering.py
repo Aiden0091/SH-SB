@@ -95,7 +95,6 @@ class GraphToIRLowerer:
                 )
                 return LoweringResult(None, tuple(sorted(diagnostics, key=Diagnostic.sort_key)))
             visited.add(current)
-            node = graph.nodes[current]
             definition = definitions[current]
 
             if definition.semantics is NodeSemantics.TERMINATOR:
