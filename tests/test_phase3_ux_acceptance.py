@@ -12,6 +12,7 @@ from shsb.core.graph import (
     Pin,
     PinDirection,
 )
+from shsb.desktop.blueprint_node import BlueprintNodeItem
 from shsb.desktop.canvas import CanvasScene
 from shsb.desktop.graph_export import graph_from_python_snapshot, graph_to_python_snapshot
 from shsb.desktop.main_window import MainWindow
@@ -157,6 +158,19 @@ def test_exec_and_data_pins_are_distinct_graph_types():
     graph.add_connection(Connection.create((int_source.id, "out"), (float_target.id, "in")))
     graph.add_connection(Connection.create((int_source.id, "out"), (target.id, "in")))
     assert graph.validate() == []
+
+
+def test_blueprint_node_card_renders_name_type_and_execution_lane():
+    node = Node.create("Named calculation", data_type="int")
+    item = BlueprintNodeItem(node)
+
+    assert item.title_item.toPlainText() == "Named calculation"
+    assert item.type_item.toPlainText() == "INT"
+    assert item.rect().width() > 200
+    assert item.rect().height() > 80
+    assert item.pins["exec_in"].y() == item.pins["exec_out"].y()
+    assert "in" in item.pins
+    assert "out" in item.pins
 
 
 def test_legacy_json_graph_gets_execution_pins_when_opened(qapp, tmp_path):
