@@ -34,6 +34,7 @@ class WorkspaceArea(QTabWidget):
         self.setTabsClosable(True)
         self.setMovable(True)
         self.tabCloseRequested.connect(self.close_tab)
+        self.on_tab_close_requested = None
         self.new_workspace()
 
     def new_workspace(self):
@@ -47,10 +48,14 @@ class WorkspaceArea(QTabWidget):
         return widget if isinstance(widget, CanvasView) else None
 
     def close_tab(self, index):
-        if self.count() > 1:
-            widget = self.widget(index)
-            self.removeTab(index)
-            widget.deleteLater()
+        if self.count() <= 1:
+            return
+        widget = self.widget(index)
+        if self.on_tab_close_requested is not None:
+            self.on_tab_close_requested(widget)
+            return
+        self.removeTab(index)
+        widget.deleteLater()
 
 
 class MainWindow(QMainWindow):
@@ -65,6 +70,7 @@ class MainWindow(QMainWindow):
         self._sync_timers: dict[str, QTimer] = {}
 
         self.workspace = WorkspaceArea(self)
+        self.workspace.on_tab_close_requested = self._close_workspace_tab
         self.setCentralWidget(self.workspace)
 
         self.project_explorer = ProjectExplorer()
@@ -256,7 +262,6 @@ class MainWindow(QMainWindow):
             editor = self.editors[key]
             graph_view = self.graph_views[key]
             self.workspace.setCurrentWidget(editor)
-            self.workspace.setCurrentWidget(editor)
             return
 
         try:
@@ -293,6 +298,60 @@ class MainWindow(QMainWindow):
             self._sync_inspector()
         except (OSError, UnicodeError, ValueError) as error:
             QMessageBox.critical(self, "Python document failed", str(error))
+
+    def _close_workspace_tab(self, widget):
+        """Close a standalone tab or both views belonging to one source document."""
+        key = next(
+            (
+                path
+                for path, editor in self.editors.items()
+                if widget is editor or widget is self.graph_views.get(path)
+            ),
+            None,
+        )
+        if key is None:
+            index = self.workspace.indexOf(widget)
+            if index >= 0 and self.workspace.count() > 1:
+                self.workspace.removeTab(index)
+                widget.deleteLater()
+            return
+
+        editor = self.editors[key]
+        if editor.is_modified:
+            choice = QMessageBox.question(
+                self,
+                "Unsaved changes",
+                f"Save changes to {editor.path.name} before closing its Code and Blueprint tabs?",
+                QMessageBox.StandardButton.Save
+                | QMessageBox.StandardButton.Discard
+                | QMessageBox.StandardButton.Cancel,
+                QMessageBox.StandardButton.Save,
+            )
+            if choice == QMessageBox.StandardButton.Cancel:
+                return
+            if choice == QMessageBox.StandardButton.Save:
+                try:
+                    editor.save()
+                except OSError as error:
+                    QMessageBox.critical(self, "Save failed", str(error))
+                    return
+
+        timer = self._sync_timers.pop(key, None)
+        if timer is not None:
+            timer.stop()
+            timer.deleteLater()
+
+        paired = (editor, self.graph_views[key])
+        for tab in paired:
+            index = self.workspace.indexOf(tab)
+            if index >= 0:
+                self.workspace.removeTab(index)
+            tab.deleteLater()
+
+        self.editors.pop(key, None)
+        self.graph_views.pop(key, None)
+        self.sessions.pop(key, None)
+        self.statusBar().showMessage("Closed document: " + editor.path.name, 2500)
 
     def _sync_code_to_graph(self, session, editor, graph_view):
         source = editor.editor.toPlainText()

@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import builtins
+import hashlib
 import keyword
+import os
 import re
+import tempfile
 from pathlib import Path
 
 from PySide6.QtCore import QRect, QSize, Qt, QStringListModel
@@ -191,6 +194,10 @@ class PythonTextEdit(QPlainTextEdit):
             self.completer.popup().hide()
 
 
+class FileSaveConflictError(OSError):
+    """Raised when a source file changed on disk after it was opened."""
+
+
 class CodeEditor(QWidget):
     """Editable source file surface; its textChanged signal drives the shared session."""
 
@@ -224,10 +231,47 @@ class CodeEditor(QWidget):
 
     def load(self):
         self._saved_text = self.path.read_text(encoding="utf-8")
+        self._saved_hash = hashlib.sha256(self._saved_text.encode("utf-8")).hexdigest()
         self.editor.setPlainText(self._saved_text)
         self.editor.document().setModified(False)
 
     def save(self):
-        self.path.write_text(self.editor.toPlainText(), encoding="utf-8")
-        self._saved_text = self.editor.toPlainText()
+        """Atomically save without silently overwriting an external edit."""
+        current_text = self.editor.toPlainText()
+        try:
+            disk_text = self.path.read_text(encoding="utf-8")
+        except OSError as error:
+            raise FileSaveConflictError(
+                f"Cannot verify the current file before saving: {self.path}"
+            ) from error
+        disk_hash = hashlib.sha256(disk_text.encode("utf-8")).hexdigest()
+        if disk_hash != self._saved_hash:
+            raise FileSaveConflictError(
+                f"{self.path} changed on disk after it was opened. "
+                "Reload or compare the external changes before saving."
+            )
+
+        temporary_path = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                mode="w",
+                encoding="utf-8",
+                newline="",
+                dir=self.path.parent,
+                prefix=f".{self.path.name}.",
+                suffix=".tmp",
+                delete=False,
+            ) as temporary:
+                temporary_path = Path(temporary.name)
+                temporary.write(current_text)
+                temporary.flush()
+                os.fsync(temporary.fileno())
+            os.replace(temporary_path, self.path)
+        except OSError:
+            if temporary_path is not None:
+                temporary_path.unlink(missing_ok=True)
+            raise
+
+        self._saved_text = current_text
+        self._saved_hash = hashlib.sha256(current_text.encode("utf-8")).hexdigest()
         self.editor.document().setModified(False)

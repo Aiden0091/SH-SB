@@ -312,3 +312,23 @@ def test_file_and_function_nodes_are_persisted_in_same_sidecar(qapp, tmp_path):
     )
     assert any(node.id == module.id for node in restored.graph.nodes.values())
     assert any(node.id == function.id for node in restored.graph.nodes.values())
+
+
+def test_closing_either_document_view_closes_its_pair_and_session(qapp, tmp_path):
+    first, second = make_project(tmp_path)
+    window = MainWindow()
+    window.open_source_file(first)
+    window.open_source_file(second)
+
+    first_key = str(first.resolve())
+    code_tab = window.editors[first_key]
+    index = window.workspace.indexOf(code_tab)
+    window.workspace.close_tab(index)
+    qapp.processEvents()
+
+    assert first_key not in window.sessions
+    assert first_key not in window.editors
+    assert first_key not in window.graph_views
+    assert len(window.sessions) == 1
+    assert window.workspace.count() == 3
+    window.close()
