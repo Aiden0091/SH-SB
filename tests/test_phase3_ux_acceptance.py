@@ -95,6 +95,25 @@ def test_project_explorer_rejects_path_traversal(qapp, tmp_path):
         explorer.create_folder("..")
 
 
+def test_welcome_is_full_workspace_and_restores_editor_panels(qapp):
+    window = MainWindow()
+    assert window.workspace.currentWidget() is window.welcome_page
+    assert not window.workspace.tabBar().isVisible()
+    assert window.main_toolbar.isHidden()
+    assert window.statusBar().isHidden()
+    assert all(dock.isHidden() for dock in window._workspace_docks())
+
+    window.new_blueprint()
+    assert window.workspace.tabBar().isVisible()
+    assert window.main_toolbar.isVisible()
+    assert all(not dock.isHidden() for dock in window._workspace_docks())
+
+    window.workspace.setCurrentWidget(window.welcome_page)
+    assert window.main_toolbar.isHidden()
+    assert all(dock.isHidden() for dock in window._workspace_docks())
+    window.close()
+
+
 def test_welcome_page_persists_recent_projects(qapp, tmp_path, monkeypatch):
     settings = QSettings(str(tmp_path / "welcome.ini"), QSettings.Format.IniFormat)
     monkeypatch.setattr(WelcomePage, "_settings", staticmethod(lambda: settings))
