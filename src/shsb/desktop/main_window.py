@@ -75,6 +75,9 @@ class MainWindow(QMainWindow):
         self._inspector_scene = None
         self._graph_previews: dict[int, QPlainTextEdit] = {}
         self._graph_preview_sources: dict[QPlainTextEdit, CanvasView] = {}
+        self._welcome_dock_visibility: dict[QDockWidget, bool] | None = None
+        self._welcome_toolbar_visible = True
+        self._welcome_status_visible = True
         self.settings = QSettings("SH-SB", "SH-SB")
         self.setDockNestingEnabled(True)
 
@@ -126,6 +129,8 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage("Ready • Open a project, a Python file or a Blueprint")
         self.theme = "dark"
         self._restore_window_state()
+        self.workspace.currentChanged.connect(self._update_workspace_chrome)
+        self._update_workspace_chrome()
 
     def _dock(self, title, widget, area):
         dock = QDockWidget(title, self)
@@ -196,6 +201,7 @@ class MainWindow(QMainWindow):
         bar = QToolBar("Main Toolbar", self)
         bar.setObjectName("main_toolbar")
         bar.setMovable(True)
+        self.main_toolbar = bar
         self.addToolBar(bar)
         for label, callback in (
             ("Open Project", self.open_project),
@@ -303,6 +309,37 @@ class MainWindow(QMainWindow):
                 [270, 250, 300],
                 Qt.Orientation.Horizontal,
             )
+
+    def _workspace_docks(self) -> tuple[QDockWidget, ...]:
+        return (
+            self.project_dock,
+            self.palette_dock,
+            self.properties_dock,
+            self.console_dock,
+        )
+
+    def _update_workspace_chrome(self, _index: int = -1) -> None:
+        """Give Welcome the full workspace area, then restore editor panel visibility."""
+        showing_welcome = self.workspace.currentWidget() is self.welcome_page
+        if showing_welcome:
+            if self._welcome_dock_visibility is None:
+                self._welcome_dock_visibility = {
+                    dock: not dock.isHidden() for dock in self._workspace_docks()
+                }
+                self._welcome_toolbar_visible = not self.main_toolbar.isHidden()
+                self._welcome_status_visible = not self.statusBar().isHidden()
+            for dock in self._workspace_docks():
+                dock.hide()
+            self.main_toolbar.hide()
+            self.statusBar().hide()
+            return
+
+        if self._welcome_dock_visibility is not None:
+            for dock, was_visible in self._welcome_dock_visibility.items():
+                dock.setVisible(was_visible)
+            self.main_toolbar.setVisible(self._welcome_toolbar_visible)
+            self.statusBar().setVisible(self._welcome_status_visible)
+            self._welcome_dock_visibility = None
 
     def _persist_window_state(self):
         self.settings.setValue("window/geometry", self.saveGeometry())
