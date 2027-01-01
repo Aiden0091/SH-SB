@@ -92,6 +92,7 @@ class MainWindow(QMainWindow):
 
         self.project_explorer = ProjectExplorer()
         self.project_explorer.on_file_open = self.open_source_file
+        self.project_explorer.can_mutate_path = self._can_mutate_project_path
         self.project_dock = self._dock(
             "Project Explorer", self.project_explorer, Qt.DockWidgetArea.LeftDockWidgetArea
         )
@@ -347,6 +348,15 @@ class MainWindow(QMainWindow):
         except (OSError, ValueError) as error:
             QMessageBox.critical(self, "Blueprint open failed", str(error))
             return None
+
+    def _can_mutate_project_path(self, target: Path) -> bool:
+        """Prevent renaming/deleting a path that owns an open Code/Blueprint session."""
+        candidate = target.resolve()
+        for source_text in self.editors:
+            source = Path(source_text).resolve()
+            if source == candidate or source.is_relative_to(candidate):
+                return False
+        return True
 
     def _refresh_editor_completions(self):
         symbols = self.project_explorer.symbol_names()
