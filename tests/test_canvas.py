@@ -94,7 +94,7 @@ def test_canvas_group_and_delete_selected_nodes(qapp):
 def test_canvas_view_pin_clicks_create_connection_and_shortcuts_undo(qapp):
     scene = CanvasScene()
     source = scene.add_node(QPointF(0, 0))
-    target = scene.add_node(QPointF(300, 0))
+    target = scene.add_node(QPointF(520, 0))
     view = CanvasView(scene)
     view.resize(900, 650)
     view.show()
