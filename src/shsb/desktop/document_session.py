@@ -9,7 +9,9 @@ import os
 import re
 from pathlib import Path
 
-from shsb.core.graph import CommandStack, Graph, GraphStore, Node, Pin, PinDirection
+from shsb.core.graph import (
+    CommandStack, Graph, GraphStore, Node, Pin, PinDirection, pin_types_compatible,
+)
 
 START_MARKER = "# <shsb:generated-imports-and-calls>"
 END_MARKER = "# </shsb:generated-imports-and-calls>"
@@ -273,6 +275,10 @@ class HybridDocumentSession:
         if module_node is None:
             module_node = Node.create(self.source_path.name, 50, 50, "module")
         module_node.name = self.source_path.name
+        if not any(pin.id == "exec_in" for pin in module_node.inputs):
+            module_node.inputs.insert(0, Pin("exec_in", "Exec In", PinDirection.INPUT, "exec"))
+        if not any(pin.id == "exec_out" for pin in module_node.outputs):
+            module_node.outputs.insert(0, Pin("exec_out", "Exec Out", PinDirection.OUTPUT, "exec"))
         module_node.metadata.update(
             {
                 "kind": "module",
@@ -368,11 +374,7 @@ class HybridDocumentSession:
             ):
                 warnings.append(f"Removed connection {edge_id[:8]}: pin directions changed")
                 continue
-            if (
-                source_pin.data_type != "any"
-                and target_pin.data_type != "any"
-                and source_pin.data_type != target_pin.data_type
-            ):
+            if not pin_types_compatible(source_pin.data_type, target_pin.data_type):
                 warnings.append(f"Removed connection {edge_id[:8]}: pin types are incompatible")
                 continue
             connections[edge_id] = copy.deepcopy(edge)
