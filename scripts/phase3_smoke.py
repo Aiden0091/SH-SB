@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import time
 
-from PySide6.QtCore import QPointF
 from PySide6.QtWidgets import QApplication
 
 from shsb.core.graph import Connection, Graph, GraphStore, Node
@@ -68,9 +67,7 @@ def main() -> int:
     if len(scene.node_items) != 30:
         raise AssertionError(f"Expected 30 rendered nodes, got {len(scene.node_items)}")
     if len(scene.connection_items) != 50:
-        raise AssertionError(
-            f"Expected 50 rendered connections, got {len(scene.connection_items)}"
-        )
+        raise AssertionError(f"Expected 50 rendered connections, got {len(scene.connection_items)}")
     if scene.graph.validate():
         raise AssertionError(f"Loaded graph is invalid: {scene.graph.validate()}")
 

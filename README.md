@@ -6,19 +6,32 @@ data science and machine-learning workflows.
 
 ## Current scope
 
-- Cross-platform Qt desktop shell for Windows and Linux.
-- Workspace tabs with a shared graph-canvas editor.
-- Typed graph nodes, pins and connections with validation.
+- Cross-platform PySide6 desktop shell for Windows and Linux.
+- Welcome page with recent projects, project actions and a multi-document workspace.
+- Movable, floatable and closable docks with persistent window layout.
+- Project Explorer with AST symbol indexing and basic file/folder operations.
+- Paired Code / Blueprint tabs for Python project files.
+- Blueprint nodes with separate execution-flow and typed data pins.
+- Safe cross-file top-level function references and managed call scaffolding.
+- JSON Blueprint backups and non-executable Python graph snapshots.
 - Graph JSON persistence and command-based undo/redo.
-- Initial light/dark themes and Persian/English UI direction support.
+- Dark/light themes and Persian/English layout direction support.
+
+Phase 3.1 does not include executable graph code generation or graph runtime. Python snapshots preserve graph structure only; executable code generation belongs to Phase 4.
 
 ## Roadmap
 
 - Phase 1 — Foundation: packaging, development tooling, tests and CI.
 - Phase 2 — Desktop Shell: workspace, dock panels, themes and localization.
-- Phase 3 — Unified Canvas & Graph Engine: node rendering, connections, editing,
-  serialization, validation, grouping and undo/redo.
-- Phase 4 — Python Engine & Code Generation: planned; not included in this release.
+- Phase 3 — Unified Canvas & Graph Engine: implemented and merged to main.
+- Phase 3.1 — Hybrid IDE / Blueprint Workspace: implementation and acceptance candidate; see `Docs/PHASE_3_1_HYBRID_IDE_BLUEPRINT.md`.
+- Phase 4 — Python Engine & Code Generation: specification and engineering backlog drafted; implementation has not started.
+  - [Phase 4 Technical Specification](Docs/PHASE_4_PYTHON_ENGINE_SPEC.md)
+  - [Phase 4 Engineering Backlog](Docs/PHASE_4_BACKLOG.md)
+  - [ADR-015: Compiler Pipeline and IR](Docs/ADR/ADR-015-compiler-pipeline-and-structured-ir.md)
+  - [ADR-016: Generated Code and Source Mapping](Docs/ADR/ADR-016-generated-code-ownership-and-source-mapping.md)
+  - [ADR-017: Worker Lifecycle and Security](Docs/ADR/ADR-017-execution-worker-lifecycle-and-security.md)
+  - [ADR-018: Python Dynamic Types and Diagnostics](Docs/ADR/ADR-018-python-dynamic-types-and-static-diagnostics.md)
 - Plugin SDK, plugin runtime, AI/ML integrations and external service adapters remain future work.
 
 ## Requirements
@@ -76,3 +89,8 @@ the manual desktop walkthrough. Run the 30-node / 50-connection graph and Qt-ren
 ```bash
 uv run python scripts/phase3_smoke.py
 ```
+
+
+## Phase 4 planning status
+
+The Phase 4 specification and backlog define the proposed compiler/IR, Node semantics, Python AST generation, generated-code ownership, source mapping and worker-runtime contracts. The four Phase 4 ADRs are **Proposed** and require architecture review before implementation. No Phase 4 engine or runtime code has been added yet.

@@ -241,3 +241,112 @@ uv run python -m shsb
 - Visual UI Designer و Properties Inspector مربوط به Componentها: Phase 5
 - Plugin SDK و Plugin Runtime: Phase 6
 - Plugin Manager و Registry: Phase 7
+
+
+---
+
+# 9. تست پذیرش Phase 3.1 — محیط Hybrid IDE و Blueprint
+
+این بخش مکمل تست‌های Phase 3 است. محدوده آن Welcome، Workspace، Project Explorer، Code/Blueprint، پین‌های Execution/Data و Backup است.
+
+## 9.1 تست خودکار
+
+از ریشه Repository اجرا کن:
+
+```powershell
+uv lock --check
+uv sync --group dev --locked
+uv run ruff format --check .
+uv run ruff check .
+$env:QT_QPA_PLATFORM = "offscreen"
+uv run pytest -ra
+uv run python scripts/phase3_smoke.py
+```
+
+تست‌های جدید `tests/test_phase3_ux_acceptance.py` موارد زیر را پوشش می‌دهند:
+- Welcome و Recent Projects
+- ساخت/تغییرنام/حذف فایل و پوشه، و جلوگیری از Path Traversal
+- تفاوت نوع Execution و Data
+- ارتقای in-memory گراف JSON قدیمی
+- رفت‌وبرگشت Python Snapshot بدون اجرای فایل
+- بازکردن Python Snapshot در حالت Blueprint
+
+## 9.2 سناریوی تعاملی Welcome و Project Explorer
+
+1. برنامه را با `uv run shsb` اجرا کن.
+2. بررسی کن که صفحه Welcome نمایش داده شود و یک Canvas خالی به‌صورت خودکار باز نشده باشد.
+3. Open Project را اجرا و یک پوشه پروژه را انتخاب کن.
+4. از Project Explorer یک پوشه جدید بساز؛ داخل آن فایل `main.py` بساز.
+5. روی فایل راست‌کلیک کن و Rename را آزمایش کن.
+6. فایل را باز کن و مطمئن شو Code Editor نمایش داده می‌شود.
+7. یک فایل دیگر را باز کن؛ پوشه پروژه را دوباره باز کن و از Recent Projects آن را انتخاب کن.
+8. حذف فایل باید تأیید بخواهد. حذف ریشه پروژه باید مسدود شود.
+
+## 9.3 جابه‌جایی و بازیابی پنل‌ها
+
+1. پنل Project Explorer را با Drag به سمت راست منتقل کن.
+2. Node Library را Float کن و دوباره Dock کن.
+3. پنل Inspector را ببند.
+4. از View > Panels آن را دوباره باز کن.
+5. برنامه را ببند و اجرا کن؛ چیدمان باید بازیابی شود.
+6. Reset Window Layout را اجرا و چیدمان پیش‌فرض را تأیید کن.
+
+## 9.4 Code و Blueprint برای یک فایل
+
+1. یک فایل Python را از Project Explorer باز کن.
+2. باید دو Tab جفت‌شده برای Code و Blueprint ایجاد شوند.
+3. F8 باید Blueprint همان فایل و F7 باید Code همان فایل را فعال کند.
+4. یک تابع در Code بساز و ذخیره کن؛ Blueprint باید پس از AST Parse به‌روز شود.
+5. یک تابع را در Inspector/Blueprint انتخاب کن و Open Python Source را امتحان کن.
+6. یک تابع سطح بالای فایل دوم را از Project Explorer به Blueprint فایل اول Drag کن.
+7. پارامترها، نوع‌ها، مقدارهای پیش‌فرض و Return Pin را بررسی کن.
+8. Apply Blueprint to Code را بزن؛ import و call باید در محدوده Managed Block قرار بگیرند.
+9. تا زمانی که Ctrl+S یا Save را نزده‌ای، فایل منبع نباید روی دیسک تغییر کند.
+10. امضای تابع مرجع در فایل دوم را تغییر بده؛ Apply روی Reference قدیمی باید تا Refresh شدن امضا متوقف شود.
+
+## 9.5 تست پین‌های Execution و Data
+
+1. یک Generic، Integer و Text Node از Node Library بساز.
+2. هر Node باید پین Execution ورودی و خروجی در نوار بالایی داشته باشد.
+3. پین‌های Data ورودی باید سمت چپ و خروجی سمت راست باشند.
+4. اتصال Execution خروجی به Execution ورودی باید پذیرفته شود.
+5. اتصال Data خروجی به Data ورودی با نوع سازگار باید پذیرفته شود.
+6. اتصال Execution به Data، Data به Execution و نوع‌های ناسازگار باید رد شوند.
+7. پس از حرکت Node، مسیر اتصال‌ها باید زنده و درست به‌روزرسانی شود.
+8. Undo/Redo را روی ایجاد Node، اتصال و حرکت آزمایش کن.
+
+## 9.6 تست فایل‌های Backup و رفت‌وبرگشت
+
+1. روی یک Blueprint چند Node و Connection بساز.
+2. File > Save Blueprint As JSON را اجرا و فایل را در یک مسیر جدا ذخیره کن.
+3. Blueprint فعلی را ببند و JSON را از Open Blueprint یا Project Explorer باز کن؛ Nodeها، پین‌ها و اتصال‌ها باید بازیابی شوند.
+4. File > Export Python Snapshot را اجرا و فایل `.py` بگیر.
+5. فایل Python Snapshot را از Project Explorer یا Open File باز کن؛ باید به حالت Blueprint برگردد.
+6. Snapshot را در یک ویرایشگر متنی بخوان؛ `GRAPH_SPEC` باید داده ساختاری Graph را نگهداری کند.
+7. تأیید کن که هیچ کد دلخواه Python هنگام Import Snapshot اجرا نمی‌شود.
+8. برای گرافی که از فایل Python پروژه آمده، Save Blueprint As JSON باید یک Backup مستقل بسازد.
+
+**توجه:** Python Snapshot کد اجرایی برنامه تولید نمی‌کند. تبدیل Graph به دستورات اجرایی Python در Phase 4 پیاده‌سازی می‌شود.
+
+## 9.7 تست پنجره‌های ذخیره‌نشده
+
+1. یک فایل Code را باز کن و تغییری بده.
+2. Tab را ببند؛ Save، Discard و Cancel را جداگانه امتحان کن.
+3. هنگام خروج از برنامه نیز همین سه حالت را امتحان کن.
+4. در حالت Cancel باید برنامه و Tab باز بمانند.
+5. در حالت Discard متن ذخیره‌نشده نباید روی فایل دیسک نوشته شود.
+6. اگر فایل بیرون از SH-SB تغییر کرد، Save نباید تغییر خارجی را بی‌صدا بازنویسی کند.
+
+## 9.8 گزارش Manual Acceptance
+
+برای هر سیستم‌عامل این اطلاعات را در PR یا گزارش QA ثبت کن:
+
+- Platform و نسخه سیستم‌عامل
+- Commit SHA دقیق
+- نسخه Python و uv
+- نام تست‌کننده و تاریخ
+- Pass/Fail هر سناریو
+- خطاها و Log مرتبط
+- Screenshot از Welcome، Dock Layout، Nodeها و رفت‌وبرگشت JSON/Python
+
+تکمیل CI به‌تنهایی جایگزین این تست تعاملی نیست.

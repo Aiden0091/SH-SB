@@ -38,15 +38,30 @@ def test_graph_round_trip_30_nodes_50_connections():
     assert restored.to_dict() == graph.to_dict()
 
 
-def test_graph_rejects_incompatible_pin_types():
+def test_graph_allows_data_connections_across_python_annotations():
     graph = Graph()
     source = Node.create(data_type="number")
     target = Node.create(data_type="text")
     graph.add_node(source)
     graph.add_node(target)
 
-    with pytest.raises(GraphValidationError, match="Incompatible pin types"):
-        graph.add_connection(Connection.create((source.id, "out"), (target.id, "in")))
+    graph.add_connection(Connection.create((source.id, "out"), (target.id, "in")))
+    assert graph.validate() == []
+
+
+def test_python_data_connections_allow_dynamic_type_rebinding():
+    graph = Graph()
+    generic = Node.create("Generic", data_type="any")
+    integer = Node.create("Integer", data_type="int")
+    floating = Node.create("Floating", data_type="float")
+    text = Node.create("Text", data_type="str")
+    for node in (generic, integer, floating, text):
+        graph.add_node(node)
+
+    graph.add_connection(Connection.create((integer.id, "out"), (floating.id, "in")))
+    graph.add_connection(Connection.create((generic.id, "out"), (integer.id, "in")))
+    graph.add_connection(Connection.create((text.id, "out"), (generic.id, "in")))
+    assert graph.validate() == []
 
 
 def test_graph_rejects_self_connections_and_duplicate_edges():
@@ -128,3 +143,72 @@ def test_graph_rejects_duplicate_pin_ids_and_orphan_group_references():
     data["nodes"][0]["group_id"] = "missing-group"
     with pytest.raises(GraphValidationError, match="group reference"):
         Graph.from_dict(data)
+
+
+def test_node_metadata_survives_graph_store_round_trip(tmp_path):
+    graph = Graph()
+    node = Node.create("External function", data_type="callable")
+    node.metadata = {
+        "kind": "function_reference",
+        "import_path": "services.math_ops",
+        "symbol": "multiply",
+        "parameters": ["left", "right"],
+        "defaults": {"right": "2"},
+    }
+    graph.add_node(node)
+
+    path = tmp_path / "metadata.graph.json"
+    GraphStore.save(graph, path)
+    restored = GraphStore.load(path)
+
+    assert restored.nodes[node.id].metadata == node.metadata
+    assert restored.to_dict() == graph.to_dict()
+
+
+def test_graph_rejects_non_object_node_metadata():
+    graph = Graph()
+    node = Node.create("Metadata")
+    payload = graph.to_dict()
+    payload["nodes"] = [
+        {
+            "id": node.id,
+            "name": node.name,
+            "x": node.x,
+            "y": node.y,
+            "group_id": None,
+            "inputs": [{"id": "in", "name": "Input", "direction": "input"}],
+            "outputs": [{"id": "out", "name": "Output", "direction": "output"}],
+            "metadata": ["not", "an", "object"],
+        }
+    ]
+
+    with pytest.raises(GraphValidationError, match="metadata must be an object"):
+        Graph.from_dict(payload)
+
+
+def test_graph_supports_multiple_sources_connected_to_one_input_pin():
+    graph = Graph()
+    source_a = Node.create("Source A")
+    source_b = Node.create("Source B")
+    target = Node.create("Target")
+    for node in (source_a, source_b, target):
+        graph.add_node(node)
+
+    graph.add_connection(Connection.create((source_a.id, "out"), (target.id, "in")))
+    graph.add_connection(Connection.create((source_b.id, "out"), (target.id, "in")))
+
+    assert len(graph.connections) == 2
+    assert graph.validate() == []
+
+
+def test_graph_rejects_non_json_metadata_and_non_finite_positions():
+    graph = Graph()
+    node = Node.create("Invalid")
+    node.metadata = {"bad": object()}
+    with pytest.raises(GraphValidationError, match="metadata is not JSON serializable"):
+        graph.add_node(node)
+
+    invalid_position = Node.create("NaN")
+    invalid_position.x = float("nan")
+    with pytest.raises(GraphValidationError, match="finite numbers"):
+        graph.add_node(invalid_position)

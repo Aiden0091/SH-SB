@@ -1,9 +1,9 @@
 import pytest
 from PySide6 import QtCore
-from PySide6.QtCore import QPointF, Qt
+from PySide6.QtCore import QPoint, QPointF, Qt
 from PySide6.QtTest import QTest
 
-from shsb.core.graph import GraphValidationError, Node
+from shsb.core.graph import GraphValidationError, Node, Pin, PinDirection
 from shsb.desktop.canvas import CanvasScene, CanvasView
 
 
@@ -25,7 +25,7 @@ def test_canvas_connection_creation_and_undo_redo(qapp):
 def test_canvas_reversed_pin_selection_is_normalized(qapp):
     scene = CanvasScene()
     source = scene.add_node()
-    target = scene.add_node(QPointF(300, 0))
+    target = scene.add_node(QPointF(420, 0))
 
     scene.connect_pins((target.id, "in"), (source.id, "out"))
 
@@ -34,17 +34,19 @@ def test_canvas_reversed_pin_selection_is_normalized(qapp):
     assert edge.target_node_id == target.id
 
 
-def test_canvas_rejects_invalid_connection_without_corrupting_history(qapp):
+def test_canvas_rejects_execution_to_data_connection_without_corrupting_history(qapp):
     scene = CanvasScene()
-    source = Node.create("Number", data_type="number")
-    target = Node.create("Text", data_type="text")
+    source = Node.create("Integer", data_type="int")
+    target = Node.create("Text", data_type="str")
+    source.outputs.insert(0, Pin("exec_out", "Exec Out", PinDirection.OUTPUT, "exec"))
+    target.inputs.insert(0, Pin("exec_in", "Exec In", PinDirection.INPUT, "exec"))
     scene.graph.add_node(source)
     scene.graph.add_node(target)
     scene.rebuild()
 
     before = scene.graph.to_dict()
-    with pytest.raises(GraphValidationError):
-        scene.connect_pins((source.id, "out"), (target.id, "in"))
+    with pytest.raises(GraphValidationError, match="Incompatible pin types"):
+        scene.connect_pins((source.id, "exec_out"), (target.id, "in"))
 
     assert scene.graph.to_dict() == before
     assert not scene.undo()
@@ -92,7 +94,7 @@ def test_canvas_group_and_delete_selected_nodes(qapp):
 def test_canvas_view_pin_clicks_create_connection_and_shortcuts_undo(qapp):
     scene = CanvasScene()
     source = scene.add_node(QPointF(0, 0))
-    target = scene.add_node(QPointF(300, 0))
+    target = scene.add_node(QPointF(520, 0))
     view = CanvasView(scene)
     view.resize(900, 650)
     view.show()
@@ -207,9 +209,38 @@ def test_canvas_rubber_band_selects_multiple_nodes(qapp):
     QTest.mouseRelease(view.viewport(), Qt.MouseButton.LeftButton, pos=selection_end)
     qapp.processEvents()
 
-    selected_ids = {
-        item.node_id for item in scene.selectedItems()
-        if hasattr(item, "node_id")
-    }
+    selected_ids = {item.node_id for item in scene.selectedItems() if hasattr(item, "node_id")}
     assert {first.id, second.id}.issubset(selected_ids)
+    view.close()
+
+
+def test_node_rename_is_undoable_and_redoable(qapp):
+    scene = CanvasScene()
+    node = scene.add_node(QPointF(120, 80), "Before")
+    scene.rename_node(node.id, "After")
+    assert scene.graph.nodes[node.id].name == "After"
+    assert scene.undo()
+    assert scene.graph.nodes[node.id].name == "Before"
+    assert scene.redo()
+    assert scene.graph.nodes[node.id].name == "After"
+
+
+def test_minimap_click_changes_canvas_center(qapp):
+    scene = CanvasScene()
+    scene.add_node(QPointF(100, 100), "Left")
+    scene.add_node(QPointF(1200, 900), "Right")
+    view = CanvasView(scene)
+    view.resize(1000, 700)
+    view.show()
+    qapp.processEvents()
+
+    center = view.mapToScene(view.viewport().rect().center())
+    QTest.mouseClick(
+        view.minimap,
+        Qt.MouseButton.LeftButton,
+        pos=QPoint(155, 100),
+    )
+    qapp.processEvents()
+    new_center = view.mapToScene(view.viewport().rect().center())
+    assert new_center != center
     view.close()

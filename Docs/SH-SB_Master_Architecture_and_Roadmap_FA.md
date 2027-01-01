@@ -40,6 +40,7 @@
 25. ریسک‌ها و راهکارهای کاهش ریسک
 26. تصمیمات باز و موارد خارج از محدوده نسخه 1.0
 27. تعریف Done و چک‌لیست انتشار
+29. الحاقیه Phase 3.1 — Hybrid IDE / Blueprint UX
 28. واژه‌نامه
 
 ---
@@ -88,6 +89,12 @@ SH-SB زمانی به هدف نسخه 1.0 رسیده است که کاربر بت
 | ADR-010 | مدیریت افزونه | Plugin Manager متصل به GitHub Registry |
 | ADR-011 | به‌روزرسانی | امن، قابل راستی‌آزمایی، مرحله‌ای و دارای Rollback |
 | ADR-012 | خروجی اصلی | برنامه دسکتاپ Python |
+| ADR-013 | پشته UI در Phase 3.1 | PySide6 بومی و Canvas اختصاصی SH-SB؛ عدم ادغام NodeGraphQt و QTMonaco در Runtime فعلی | 
+| ADR-014 | قرارداد پین و تبادل Blueprint | جداسازی Execution/Data؛ JSON مرجع؛ Python Snapshot غیرقابل اجرا و قابل بازیابی با AST |
+| ADR-015 | Compiler Pipeline و IR ساختاریافته | مسیر Graph → Semantic Analysis → IR → Python AST، مستقل از Qt |
+| ADR-016 | مالکیت Generated Code و Source Mapping | خروجی مدیریت‌شده، Hash/Manifest، حفاظت کد دستی و Traceback-to-Node |
+| ADR-017 | چرخه عمر Execution Worker و امنیت | Process مستقل، JSONL Protocol، Stop/Timeout/Process Cleanup؛ بدون ادعای Sandbox |
+| ADR-018 | Type Descriptor و تشخیص نوع پویا | اتصال داده مطابق Python، Type Hint و Diagnostics مشورتی؛ بدون Cast ضمنی |
 
 ## 2.1 اصول غیرقابل مذاکره
 
@@ -1368,41 +1375,106 @@ sh-sb/
 - اتصالات نامعتبر شناسایی شوند.
 - عملیات اصلی در UI Thread موجب Freeze محسوس نشوند.
 
-## Phase 4 — Python Engine & Code Generation
+## Phase 3.1 — Hybrid IDE / Blueprint Workspace
 
-**زمان تخمینی:** 5 تا 6 هفته
+**زمان تخمینی:** 3 تا 5 هفته توسعه تکمیلی، جدا از مدت صرف‌شده برای Phase 3
 
-**هدف:** تولید و اجرای کد Python از گراف.
+**هدف:** تبدیل Canvas به تجربه کاری واقعی Code + Blueprint با یک مدل سند و یک مدل گراف مشترک.
 
 **ورودی مورد نیاز:**
-- Graph Engine
-- Type System
-- Nodeهای پایه
-- Python Environment Adapter
+- Phase 3 Graph Engine و Command Stack
+- Desktop Shell و Project Explorer
+- قرارداد AST و Project Symbol Reference
+- تصمیمات ADR-013 و ADR-014
 
 **فعالیت‌ها:**
-- Variables
-- Input/Output
-- Conditions
-- Loops
-- Functions
-- Imports
-- Exceptions
-- IR
-- AST Generation
-- Code Preview
-- Execution Worker
-- Console و Traceback
+- Welcome Page و Recent Projects
+- ساخت/بازکردن پروژه و مدیریت پایه فایل‌ها
+- Docking، Floating، بستن پنل‌ها و ذخیره چیدمان
+- Code/Blueprint paired tabs
+- Python AST indexing و function reference nodes بین فایل‌ها
+- پین‌های Execution و Data با اعتبارسنجی مستقل
+- Blueprint node renderer اختصاصی و Inspector
+- بازکردن JSON و Python Snapshot به حالت Blueprint
+- ذخیره پشتیبان JSON و Python Snapshot
+- آزمون‌های UI و مدل روی Windows و Linux
+- تست تعاملی دسکتاپ و ثبت گزارش پذیرش
 
 **خروجی مورد نیاز:**
-- تولید فایل Python
-- اجرای برنامه نمونه
-- نمایش خطا و خروجی
+- Workspace چندسندی Code/Blueprint
+- Project Explorer قابل استفاده
+- Canvas با پین‌های جریان اجرا و داده
+- رفت‌وبرگشت ایمن بین Blueprint JSON و Python Snapshot
+- مستندات و ADRهای به‌روزشده
 
 **معیار پذیرش:**
-- حداقل 5 پروژه نمونه شامل شرط، حلقه، تابع، ورودی/خروجی و مدیریت خطا بدون نوشتن کد دستی تولید و اجرا شوند.
-- کد خروجی Syntax معتبر داشته باشد.
-- اجرای برنامه UI را مسدود نکند.
+- اجرای تازه برنامه با Welcome شروع شود.
+- پنل‌ها قابل جابه‌جایی، شناور و بازیابی چیدمان باشند.
+- Code و Blueprint فایل Python یک Session مشترک داشته باشند.
+- Function سطح بالای فایل دیگر به شکل Reference Node قابل استفاده باشد.
+- اتصال Execution به Data و برعکس رد شود.
+- JSON و Python Snapshot بدون اجرای کد قابل بازیابی باشند.
+- CI روی Windows و Ubuntu سبز باشد.
+- تست دسکتاپ واقعی روی هر دو سیستم‌عامل ثبت و تأیید شده باشد.
+
+**مرز فاز:** Python Snapshot فقط نسخه ساختاری Graph است؛ Code Generation اجرایی و Graph Runtime در Phase 4 قرار دارند. ادغام کتابخانه‌های خارجی فقط از مسیر ADR و بررسی مجوز/سازگاری ممکن است.
+
+## Phase 4 — Python Engine & Code Generation
+
+**وضعیت:** Specification و Backlog تدوین شده‌اند؛ پیاده‌سازی موتور هنوز آغاز نشده است.
+
+**زمان تخمینی اولیه:** ۵ تا ۶ هفته در نسخه قبلی نقشه‌راه. این عدد تعهد زمانی نیست؛ پس از تکمیل یک Vertical Slice از Graph تا IR در P4.1 باید مجدداً برآورد شود.
+
+**هدف:** تبدیل Blueprint به برنامه Python معتبر و قابل اجرا، با حفظ کد دستی، اجرای غیرمسدودکننده و اتصال خطا به Node اصلی.
+
+**اسناد مبنا:**
+- `Docs/PHASE_4_PYTHON_ENGINE_SPEC.md` — قرارداد فنی کامل
+- `Docs/PHASE_4_BACKLOG.md` — Backlog اجرایی و وابستگی Taskها
+- `Docs/ADR/ADR-015-compiler-pipeline-and-structured-ir.md`
+- `Docs/ADR/ADR-016-generated-code-ownership-and-source-mapping.md`
+- `Docs/ADR/ADR-017-execution-worker-lifecycle-and-security.md`
+- `Docs/ADR/ADR-018-python-dynamic-types-and-static-diagnostics.md`
+
+**ورودی موردنیاز:**
+- Phase 3 / 3.1 Graph Engine و Hybrid IDE
+- قرارداد Node و Pin و ذخیره‌سازی نسخه‌دار
+- Python Project/Environment Adapter
+- تصمیمات معماری تأییدشده Phase 4.1
+
+### Milestoneهای Phase 4
+
+1. **P4.1 — Contracts, Node Registry & IR:** Node Definition، Type Descriptor، Semantic Validation، Scope، Execution Semantics و IR نسخه‌دار.
+2. **P4.2 — Built-in Nodes & Semantics:** Variable، Operators، Branch، Loop، Function، Import، I/O، Container و Exception.
+3. **P4.3 — Python AST Generator:** تولید قطعی کد، Code Preview/Diff، Manifest، Source Map و حفاظت از کد دستی.
+4. **P4.4 — Environment & Runtime Worker:** Run Configuration، انتخاب Interpreter، Worker Process، JSONL Protocol، Console، Stop/Timeout و Cleanup.
+5. **P4.5 — IDE Integration & Acceptance:** Problems، Console، Run History، Traceback-to-Node و پنج پروژه پذیرش.
+
+**خروجی موردنیاز:**
+- Graph به IR معتبر و قابل تست تبدیل شود.
+- IR به Python AST و Source قطعی تبدیل شود.
+- Generated Code از فایل دستی جدا و در برابر بازنویسی ناخواسته محافظت شود.
+- اجرای برنامه در Worker مستقل انجام شود و GUI مسدود نشود.
+- Traceback به Node مبدأ قابل هدایت باشد.
+
+**معیار پذیرش:**
+- پنج پروژه Calculator، Number Guessing، Student Grade Manager، Multi-Module App و File Processing بدون ویرایش دستی کد Generated تولید و اجرا شوند.
+- خروجی Python در نسخه‌های پشتیبانی‌شده Syntax معتبر و نتیجه قابل تکرار داشته باشد.
+- Nodeهای MVP تست مثبت و منفی مستقل داشته باشند.
+- Code Generation قطعی باشد و کد دستی را بی‌اجازه تغییر ندهد.
+- Stop، Timeout، Crash و خروج برنامه باعث باقی‌ماندن Worker/Child Process نشوند.
+- Traceback به Node مربوطه متصل شود.
+- CI و سناریوهای Runtime روی Windows و Ubuntu موفق باشند.
+
+**قواعد معماری:**
+- Graph مستقیماً به String تبدیل نمی‌شود؛ IR واسطه اجباری است.
+- IR و Compiler از Qt مستقل‌اند.
+- اتصال Data مطابق Python پویاست؛ Annotation به‌تنهایی مانع اتصال یا عامل Cast ضمنی نیست.
+- Execution/Data همچنان دو خانواده مجزا هستند.
+- Worker Process به‌تنهایی Sandbox محسوب نمی‌شود.
+- Preview هیچ کدی را اجرا نمی‌کند و Run فقط با اقدام صریح کاربر انجام می‌شود.
+- تولید مجدد فایل دستی یا Generated ویرایش‌شده بدون Diff و تأیید مجاز نیست.
+
+**مرز فاز:** Debugger کامل، async/concurrent graph، decompiler عمومی Python، sandbox سخت‌گیرانه، Plugin SDK و Nodeهای AI/ML در MVP این فاز نیستند.
 
 ## Phase 5 — Visual UI Designer
 
@@ -1975,3 +2047,78 @@ SH-SB باید به‌صورت یک پلتفرم مهندسی نرم‌افزا�
 ---
 
 **SH-SB — Still Here. Still Building.**
+
+
+---
+
+# 29. الحاقیه 2027-01-01 — وضعیت و قرارداد Phase 3.1
+
+این الحاقیه برنامه اولیه را با آنچه در مخزن پیاده‌سازی شده و معیارهای پذیرش جدید همگام می‌کند.
+
+## 29.1 وضعیت واقعی فازها
+
+- Phase 3 — Unified Canvas & Graph Engine: در شاخه اصلی ادغام شده است.
+- Phase 3.1 — Hybrid IDE / Blueprint Workspace: به‌عنوان مرحله تکمیلی بعد از Phase 3 تعریف شده؛ تا عبور تست تعاملی Windows و Linux نباید Done اعلام شود.
+- Phase 4 — Python Engine & Code Generation: هنوز فاز بعدی است و شامل IR، تولید AST، اجرای ایزوله و کنسول خواهد بود.
+
+## 29.2 UX و گردش کار مورد انتظار
+
+- برنامه در شروع روی Welcome Page باز می‌شود و پروژه‌های اخیر را نمایش می‌دهد.
+- Project Explorer امکان مرور، بازکردن و مدیریت پایه فایل‌ها/پوشه‌ها را فراهم می‌کند.
+- پنل‌های اصلی قابل جابه‌جایی، شناور و بستن هستند؛ View actions و Reset Layout باید قابل اتکا باشند.
+- هر فایل Python در پروژه می‌تواند دو نمای Code و Blueprint داشته باشد که یک Session را به اشتراک می‌گذارند.
+- پروژه‌ها و فایل‌های مرجع از طریق AST بررسی می‌شوند؛ کد پروژه هنگام Indexing اجرا نمی‌شود.
+- توابع سطح بالای فایل‌های دیگر به‌صورت Function Reference Node قابل استفاده‌اند.
+
+## 29.3 قرارداد گراف
+
+هر Node استاندارد دو خانواده Pin دارد:
+1. Execution Input/Output در نوار بالایی.
+2. Data Input/Output تایپ‌دار در طرفین Node.
+
+Execution فقط به Execution وصل می‌شود و Data فقط به Data. مطابق رفتار Python، annotationهای داده مانع اتصال نوع‌های متفاوت نیستند؛ آن‌ها صرفاً اطلاعات و hint هستند و در زمان اجرا الزام نوعی ایجاد نمی‌کنند. بنابراین اتصال `int` به `float` یا `str` به `int` مجاز است. جداسازی Execution/Data همچنان در سطح مدل گراف اجباری است.
+
+## 29.4 قرارداد ذخیره‌سازی و تبادل
+
+- JSON نسخه‌دار، قالب مرجع و قابل ویرایش Blueprint است.
+- Sidecarهای پروژه در `.shsb/graphs/` نگهداری می‌شوند.
+- Save As JSON برای Backup مستقل فراهم است.
+- Python Snapshot داده Graph را در `GRAPH_SPEC` نگهداری می‌کند؛ واردکردن آن با AST و literal parsing انجام می‌شود و هیچ کدی اجرا نمی‌شود.
+- Python Snapshot جایگزین Code Generation نیست. تولید کد اجرایی و Runtime در Phase 4 است.
+- گراف‌های JSON قدیمی هنگام بازشدن به‌صورت in-memory به پین‌های Execution مجهز می‌شوند؛ تغییر فایل روی دیسک فقط با ذخیره صریح انجام می‌شود.
+
+## 29.5 پشته فناوری و مجوز
+
+ارزیابی NodeGraphQt و QTMonaco در شاخه آزمایشی جدا انجام شد. تا زمانی که adapter، مالکیت Graph/Undo، سازگاری Windows/Linux، چرخه عمر LSP و مجوزهای تمام وابستگی‌ها اثبات نشوند، این کتابخانه‌ها وارد Runtime نمی‌شوند. تصمیم فعلی PySide6 بومی و Renderer اختصاصی است. شرح تصمیم در `Docs/ADR/ADR-013-native-ui-stack.md` و قرارداد گراف در `Docs/ADR/ADR-014-blueprint-execution-data-pins-and-python-snapshots.md` ثبت شده است.
+
+## 29.6 Definition of Done
+
+Phase 3.1 فقط پس از عبور CI Windows و Ubuntu، تکمیل Manual Desktop Acceptance روی هر دو سیستم‌عامل، نبود باگ P0/P1 مربوط به داده/گراف/مرزبندی پروژه، همگامی مستندات و Merge PR هدف‌گیری‌شده به `main` پایان‌یافته اعلام می‌شود.
+
+
+---
+
+# 30. الحاقیه Phase 4 — Python Engine Specification و Backlog
+
+Phase 4 بر اساس یک Compiler Pipeline مستقل و Runtime مبتنی بر Worker اجرا می‌شود. پیش از شروع کدنویسی، Specification و ADRهای 015 تا 018 باید Review و Accepted شوند.
+
+## 30.1 قرارداد پیاده‌سازی
+
+- Graph مدل پایدار ذخیره‌سازی است؛ IR مدل معنایی Compiler است.
+- Graph مستقیماً به رشته Python تبدیل نمی‌شود.
+- IR ساختاریافته و غیر SSA، مبنای MVP است.
+- Node Definitionها شناسه و نسخه ثابت دارند و handler اجرایی در Graph ذخیره نمی‌شود.
+- Annotationها اتصال Data را محدود نمی‌کنند؛ Type Analysis به‌طور پیش‌فرض مشورتی است.
+- Generated Code در مسیر مدیریت‌شده ذخیره می‌شود و کد دستی منبع جداگانه خود را حفظ می‌کند.
+- Source Map ارتباط Generated Line، IR و Node را نگهداری می‌کند.
+- اجرای کد در Process مستقل انجام می‌شود؛ Process Isolation معادل Sandbox نیست.
+
+## 30.2 مسیر اجرا
+
+P4.1 قرارداد و IR → P4.2 Node Semantics → P4.3 AST Generator → P4.4 Runtime Worker → P4.5 IDE Integration و Acceptance.
+
+Backlog دارای Taskهای P4-001 تا P4-060 است. Taskهای MVP با اولویت P0 باید پیش از اعلام پایان فاز تکمیل شوند. قابلیت‌های async، Debugger مرحله‌ای، multi-backend و sandbox سخت‌گیرانه خارج از MVP هستند.
+
+## 30.3 کنترل Scope و تخمین
+
+برآورد قبلی ۵ تا ۶ هفته فقط تخمین اولیه باقی می‌ماند. بعد از P4-010 (اولین Graph-to-IR vertical slice)، تخمین، ریسک و محدوده MVP دوباره بررسی می‌شوند. توسعه Nodeهای تخصصی AI/ML پیش از تثبیت Compiler و Runtime مجاز نیست.
