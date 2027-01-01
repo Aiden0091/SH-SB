@@ -1,5 +1,5 @@
-from shsb.core.graph import Connection, Graph, Node
 from shsb.compiler.validation import GraphSemanticValidator
+from shsb.core.graph import Connection, Graph, Node
 from shsb.ir.diagnostics import DiagnosticCode, Severity
 from shsb.nodes.builtins import create_builtin_registry
 
@@ -16,7 +16,6 @@ def build_linear_graph(*values):
     graph.add_node(end)
 
     print_nodes = []
-    literal_nodes = []
     previous_exec = (start.id, "exec_out")
     for value in values:
         literal = definitions["shsb.value.literal"].instantiate(config={"value": value})
@@ -27,7 +26,6 @@ def build_linear_graph(*values):
         graph.add_connection(Connection.create(previous_exec, (printer.id, "exec_in")))
         previous_exec = (printer.id, "exec_out")
         print_nodes.append(printer)
-        literal_nodes.append(literal)
 
     graph.add_connection(Connection.create(previous_exec, (end.id, "exec_in")))
     return graph, registry, start, print_nodes, literal_nodes, end
