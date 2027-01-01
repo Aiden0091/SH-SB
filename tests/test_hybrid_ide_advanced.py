@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import ast
 import json
+
+import pytest
 from pathlib import Path
 
 from PySide6.QtCore import QPointF, Qt
